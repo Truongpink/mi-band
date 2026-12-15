@@ -23,7 +23,7 @@ private struct SettingsScreen: View {
             List {
                 Section("Ứng dụng") {
                     LabeledContent("Thiết bị mục tiêu", value: "Xiaomi Smart Band 9")
-                    LabeledContent("Nền tảng", value: "iOS 17 trở lên")
+                    LabeledContent("Nền tảng", value: "iOS 16 trở lên")
                     LabeledContent("Phiên bản", value: "0.1.0 – nền tảng ban đầu")
                 }
                 Section("Trạng thái phát triển") {
