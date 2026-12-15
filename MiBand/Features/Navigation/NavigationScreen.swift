@@ -75,6 +75,9 @@ struct NavigationScreen: View {
                             Text(viewModel.currentInstruction.isEmpty ? "Đang xác định bước rẽ tiếp theo…" : viewModel.currentInstruction)
                                 .font(.footnote)
                                 .foregroundStyle(.primary)
+                            Text(bluetooth.authStatus)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                         Text("Các bước rẽ:").font(.subheadline.weight(.semibold))
                         ScrollView {
@@ -107,7 +110,7 @@ struct NavigationScreen: View {
                     Text("Band 9").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
                 }
             }
-            .onChange(of: viewModel.navigationUpdateID) { _ in
+            .onChange(of: viewModel.navigationInstructionID) { _ in
                 guard viewModel.isNavigating else { return }
                 bluetooth.sendNavigationNotification(
                     title: viewModel.selectedDestination?.name ?? "Dẫn đường",
