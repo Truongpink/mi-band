@@ -66,7 +66,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         devices.removeAll()
         isScanning = true
         stateText = "Đang quét thiết bị Xiaomi FE95…"
-        // Do not adopt peripherals already connected elsewhere in iOS (for example Mi Fitness).
+        // Scanning does not open a connection; connect locally only after selection or a navigation send.
         central.scanForPeripherals(withServices: [Self.xiaomiService], options: nil)
     }
 
