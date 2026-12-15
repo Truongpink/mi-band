@@ -3,13 +3,8 @@ name: Build TrollStore IPA
 on:
   workflow_dispatch:
 
-# Serialize releases so two runs cannot allocate the same mibandN number.
-concurrency:
-  group: miband-ipa-release
-  cancel-in-progress: false
-
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -55,32 +50,21 @@ jobs:
           /usr/bin/unzip -t "$RUNNER_TEMP/miband.ipa"
           /usr/bin/unzip -l "$RUNNER_TEMP/miband.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
-      - name: Publish direct IPA to GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Prepare versioned IPA
         shell: bash
         run: |
           set -euo pipefail
+          IPA_NAME="miband${GITHUB_RUN_NUMBER}.ipa"
+          cp "$RUNNER_TEMP/miband.ipa" "$RUNNER_TEMP/$IPA_NAME"
+          test -s "$RUNNER_TEMP/$IPA_NAME"
+          echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
+          echo "Prepared $IPA_NAME"
 
-          # Allocate the next number from existing MiBand releases only.
-          LATEST=$(gh release list --limit 1000 --json tagName --jq '
-            [.[].tagName
-              | select(test("^miband-[0-9]+$"))
-              | sub("^miband-"; "")
-              | tonumber
-            ] | max // 0
-          ')
-          NEXT=$((LATEST + 1))
-          TAG="miband-$NEXT"
-          IPA_PATH="$RUNNER_TEMP/miband$NEXT.ipa"
-
-          cp "$RUNNER_TEMP/miband.ipa" "$IPA_PATH"
-          test -s "$IPA_PATH"
-
-          # The release asset is the .ipa itself, not an Actions artifact ZIP.
-          gh release create "$TAG" "$IPA_PATH" \
-            --title "MiBand $NEXT" \
-            --notes "TrollStore IPA build $NEXT. Install with TrollStore."
-
-          echo "Published $TAG as miband$NEXT.ipa"
+      - name: Upload IPA to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: miband${{ github.run_number }}.ipa
+          path: ${{ runner.temp }}/miband${{ github.run_number }}.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
