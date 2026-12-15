@@ -179,9 +179,7 @@ private final class FolderPickerHostController: UIViewController, UIDocumentPick
         picker.delegate = self
         picker.allowsMultipleSelection = false
         isPresentingPicker = true
-        presenter.present(picker, animated: true) { [weak self] in
-            self?.isPresentingPicker = false
-        }
+        presenter.present(picker, animated: true)
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
