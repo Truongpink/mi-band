@@ -186,23 +186,24 @@ private final class FolderPickerHostController: UIViewController, UIDocumentPick
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard urls.count == 1, let url = urls.first else {
-            finishPicking(nil)
+            finishPicking(nil, picker: controller)
             return
         }
-        finishPicking(url)
+        finishPicking(url, picker: controller)
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        finishPicking(nil)
+        finishPicking(nil, picker: controller)
     }
 
-    private func finishPicking(_ url: URL?) {
+    private func finishPicking(_ url: URL?, picker: UIViewController) {
         isPickerRequested = false
         let callback = url.map { pickedURL in
             { [weak self] in self?.onPick?(pickedURL) }
         } ?? { [weak self] in self?.onCancel?() }
 
-        presentedViewController?.dismiss(animated: true) {
+        picker.dismiss(animated: true) { [weak self] in
+            self?.isPresentingPicker = false
             callback()
         }
     }
