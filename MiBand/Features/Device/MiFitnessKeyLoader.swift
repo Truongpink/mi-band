@@ -51,12 +51,19 @@ enum KeyLoader {
         var isDirectory: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
         if isDirectory.boolValue {
-            let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil)
-            while let file = walker?.nextObject() as? URL {
-                if file.lastPathComponent == "manifest.sqlite",
-                   file.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList" {
-                    manifests.append(file)
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            var coordinationError: NSError?
+            coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+                let walker = FileManager.default.enumerator(at: coordinatedURL, includingPropertiesForKeys: nil)
+                while let file = walker?.nextObject() as? URL {
+                    if file.lastPathComponent == "manifest.sqlite",
+                       file.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList" {
+                        manifests.append(file)
+                    }
                 }
+            }
+            if let coordinationError {
+                throw Failure.unreadable("Folder access failed: \(coordinationError.localizedDescription)")
             }
         } else if url.lastPathComponent == "manifest.sqlite" {
             manifests = [url]
@@ -89,8 +96,24 @@ enum KeyLoader {
         defer { try? fm.removeItem(at: work) }
         for suffix in ["", "-wal", "-shm"] {
             let source = URL(fileURLWithPath: manifest.path + suffix)
+            let destination = work.appendingPathComponent("manifest.sqlite" + suffix)
             if fm.fileExists(atPath: source.path) {
-                try fm.copyItem(at: source, to: work.appendingPathComponent("manifest.sqlite" + suffix))
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                var coordinationError: NSError?
+                var copyError: Error?
+                coordinator.coordinate(readingItemAt: source, options: [], error: &coordinationError) { coordinatedURL in
+                    do {
+                        try fm.copyItem(at: coordinatedURL, to: destination)
+                    } catch {
+                        copyError = error
+                    }
+                }
+                if let coordinationError {
+                    throw Failure.unreadable("Cannot coordinate \(source.lastPathComponent): \(coordinationError.localizedDescription)")
+                }
+                if let copyError {
+                    throw Failure.unreadable("Cannot copy \(source.lastPathComponent): \(copyError.localizedDescription)")
+                }
             }
         }
 
@@ -136,7 +159,22 @@ enum KeyLoader {
             var source = "inline \(blob.count)B"
             if blob.isEmpty, let file = entry[2] as? String, !file.isEmpty {
                 let path = manifest.deletingLastPathComponent().appendingPathComponent("data").appendingPathComponent(file)
-                blob = (try? Data(contentsOf: path)) ?? Data()
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                var coordinationError: NSError?
+                var readError: Error?
+                coordinator.coordinate(readingItemAt: path, options: [], error: &coordinationError) { coordinatedURL in
+                    do {
+                        blob = try Data(contentsOf: coordinatedURL)
+                    } catch {
+                        readError = error
+                    }
+                }
+                if let coordinationError {
+                    throw Failure.unreadable("Cannot coordinate data file: \(coordinationError.localizedDescription)")
+                }
+                if let readError {
+                    throw Failure.unreadable("Cannot read data file: \(readError.localizedDescription)")
+                }
                 source = "data/ file \(blob.count)B"
             }
             let found = parseRegisterList(blob)
