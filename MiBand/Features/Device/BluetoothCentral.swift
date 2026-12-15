@@ -77,20 +77,26 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     func connect(_ candidate: DeviceCandidate) {
+        let alreadyLocal = activePeripheral?.identifier == candidate.id && candidate.peripheral.state == .connected
+        let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
+            .first(where: { $0.identifier == candidate.id })
+        let peripheral = systemConnected ?? candidate.peripheral
+
         stopScan()
         resetProtocol()
         isNavigationConnectionRequested = false
         UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
-        activePeripheral = candidate.peripheral
+        activePeripheral = peripheral
         connectedName = nil
+        peripheral.delegate = self
         loadSavedAuthKey()
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
-        if candidate.peripheral.state == .connected {
-            candidate.peripheral.delegate = self
-            candidate.peripheral.discoverServices([Self.xiaomiService])
+
+        if alreadyLocal {
+            peripheral.discoverServices([Self.xiaomiService])
         } else {
-            central.connect(candidate.peripheral, options: nil)
+            central.connect(peripheral, options: nil)
         }
     }
 
