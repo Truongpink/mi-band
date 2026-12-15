@@ -16,9 +16,11 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Build ad-hoc signed iOS app (no Apple certificate or profile)
+      - name: Build unsigned iOS app (TrollStore package)
+        shell: bash
         run: |
           set -euo pipefail
+
           xcodebuild \
             -project MiBand.xcodeproj \
             -scheme MiBand \
@@ -27,24 +29,25 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGNING_REQUIRED=YES \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            DEVELOPMENT_TEAM="" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
 
           APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/MiBand.app"
           test -d "$APP_PATH"
-          /usr/bin/codesign --verify --deep --strict "$APP_PATH"
-          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist" >/dev/null 2>&1 || true
+          test -s "$APP_PATH/Info.plist"
+
+          MINIMUM_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist")
+          echo "Built app minimum iOS version: $MINIMUM_OS"
 
           mkdir -p "$RUNNER_TEMP/package/Payload"
           /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/package/Payload/MiBand.app"
           cd "$RUNNER_TEMP/package"
           /usr/bin/zip -qry "$RUNNER_TEMP/BandNav-TrollStore.ipa" Payload
+
           test -s "$RUNNER_TEMP/BandNav-TrollStore.ipa"
+          /usr/bin/unzip -t "$RUNNER_TEMP/BandNav-TrollStore.ipa"
           /usr/bin/unzip -l "$RUNNER_TEMP/BandNav-TrollStore.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
       - name: Upload TrollStore IPA
