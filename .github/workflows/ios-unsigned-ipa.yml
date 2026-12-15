@@ -3,8 +3,13 @@ name: Build TrollStore IPA
 on:
   workflow_dispatch:
 
+# Serialize releases so two runs cannot allocate the same mibandN number.
+concurrency:
+  group: miband-ipa-release
+  cancel-in-progress: false
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -21,17 +26,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          xcodebuild \
-            -project MiBand.xcodeproj \
-            -scheme MiBand \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+          xcodebuild \\
+            -project MiBand.xcodeproj \\
+            -scheme MiBand \\
+            -configuration Release \\
+            -sdk iphoneos \\
+            -destination "generic/platform=iOS" \\
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \\
+            CODE_SIGNING_ALLOWED=NO \\
+            CODE_SIGNING_REQUIRED=NO \\
+            CODE_SIGN_IDENTITY="" \\
             build
 
           APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/MiBand.app"
@@ -44,16 +49,38 @@ jobs:
           mkdir -p "$RUNNER_TEMP/package/Payload"
           /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/package/Payload/MiBand.app"
           cd "$RUNNER_TEMP/package"
-          /usr/bin/zip -qry "$RUNNER_TEMP/BandNav-TrollStore.ipa" Payload
+          /usr/bin/zip -qry "$RUNNER_TEMP/miband.ipa" Payload
 
-          test -s "$RUNNER_TEMP/BandNav-TrollStore.ipa"
-          /usr/bin/unzip -t "$RUNNER_TEMP/BandNav-TrollStore.ipa"
-          /usr/bin/unzip -l "$RUNNER_TEMP/BandNav-TrollStore.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
+          test -s "$RUNNER_TEMP/miband.ipa"
+          /usr/bin/unzip -t "$RUNNER_TEMP/miband.ipa"
+          /usr/bin/unzip -l "$RUNNER_TEMP/miband.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
-      - name: Upload TrollStore IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: BandNav-TrollStore-IPA
-          path: ${{ runner.temp }}/BandNav-TrollStore.ipa
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish direct IPA to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Allocate the next number from existing MiBand releases only.
+          LATEST=$(gh release list --limit 1000 --json tagName --jq '
+            [.[].tagName
+              | select(test("^miband-[0-9]+$"))
+              | sub("^miband-"; "")
+              | tonumber
+            ] | max // 0
+          ')
+          NEXT=$((LATEST + 1))
+          TAG="miband-$NEXT"
+          IPA_PATH="$RUNNER_TEMP/miband$NEXT.ipa"
+
+          cp "$RUNNER_TEMP/miband.ipa" "$IPA_PATH"
+          test -s "$IPA_PATH"
+
+          # The release asset is the .ipa itself, not an Actions artifact ZIP.
+          gh release create "$TAG" "$IPA_PATH" \\
+            --title "MiBand $NEXT" \\
+            --notes "TrollStore IPA build $NEXT. Install with TrollStore."
+
+          echo "Published $TAG as miband$NEXT.ipa"
