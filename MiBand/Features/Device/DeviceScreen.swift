@@ -118,7 +118,7 @@ struct DeviceScreen: View {
         }
         .fileImporter(
             isPresented: $showManifestFilePicker,
-            allowedContentTypes: [UTType(filenameExtension: "sqlite") ?? .data],
+            allowedContentTypes: [.data],
             allowsMultipleSelection: false
         ) { result in
             switch result {
