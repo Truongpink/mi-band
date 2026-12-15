@@ -1,4 +1,4 @@
-name: Build unsigned iOS IPA
+name: Build TrollStore IPA
 
 on:
   workflow_dispatch:
@@ -16,22 +16,41 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Build unsigned iPhone app
+      - name: Build ad-hoc signed iOS app (no Apple certificate or profile)
         run: |
           set -euo pipefail
-          xcodebuild -project MiBand.xcodeproj -scheme MiBand -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+          xcodebuild \
+            -project MiBand.xcodeproj \
+            -scheme MiBand \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=YES \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
           APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/MiBand.app"
           test -d "$APP_PATH"
+          /usr/bin/codesign --verify --deep --strict "$APP_PATH"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist" >/dev/null 2>&1 || true
+
           mkdir -p "$RUNNER_TEMP/package/Payload"
           /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/package/Payload/MiBand.app"
           cd "$RUNNER_TEMP/package"
-          /usr/bin/zip -qry "$RUNNER_TEMP/MiBand-unsigned.ipa" Payload
-          test -s "$RUNNER_TEMP/MiBand-unsigned.ipa"
+          /usr/bin/zip -qry "$RUNNER_TEMP/BandNav-TrollStore.ipa" Payload
+          test -s "$RUNNER_TEMP/BandNav-TrollStore.ipa"
+          /usr/bin/unzip -l "$RUNNER_TEMP/BandNav-TrollStore.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
-      - name: Upload IPA artifact
+      - name: Upload TrollStore IPA
         uses: actions/upload-artifact@v4
         with:
-          name: MiBand-unsigned-IPA
-          path: ${{ runner.temp }}/MiBand-unsigned.ipa
+          name: BandNav-TrollStore-IPA
+          path: ${{ runner.temp }}/BandNav-TrollStore.ipa
           if-no-files-found: error
           retention-days: 14
