@@ -21,7 +21,7 @@ struct DeviceScreen: View {
                 }
                 Section("Thiết bị tìm thấy") {
                     if bluetooth.devices.isEmpty {
-                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth và để vòng gần iPhone. MiBand dùng phiên BLE riêng; khả năng kết nối đồng thời với Mi Fitness phụ thuộc firmware của vòng.")
+                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth và để vòng gần iPhone. iOS có thể mở kết nối cục bộ tới vòng đang được Mi Fitness kết nối; hoạt động đồng thời vẫn phụ thuộc firmware của vòng.")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(bluetooth.devices) { device in
@@ -40,6 +40,11 @@ struct DeviceScreen: View {
                             }
                         }
                     }
+                }
+                Section("Thiết lập tự động dẫn đường") {
+                    Text("Lần đầu, hãy kết nối vòng tại đây và lưu Auth Key. Những lần sau, MiBand sẽ tự kết nối cục bộ tới vòng đã chọn khi cần gửi chỉ dẫn, rồi đóng phiên cục bộ khi kết thúc hành trình.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Section("Lấy auth key từ Mi Fitness") {
                     Button {
