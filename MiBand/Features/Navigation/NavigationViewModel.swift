@@ -33,11 +33,30 @@ final class NavigationViewModel: NSObject, ObservableObject {
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.distanceFilter = 5
+        locationManager.activityType = .automotiveNavigation
+        locationManager.pausesLocationUpdatesAutomatically = false
     }
 
     func requestLocationAccess() {
-        locationManager.requestWhenInUseAuthorization()
-        locationManager.requestLocation()
+        switch locationManager.authorizationStatus {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse:
+            locationManager.requestAlwaysAuthorization()
+        case .authorizedAlways:
+            configureBackgroundLocationUpdates()
+            locationManager.requestLocation()
+        case .denied, .restricted:
+            errorMessage = "Quyền vị trí bị từ chối. Hãy bật quyền Vị trí và chọn Luôn luôn trong Cài đặt iPhone."
+        @unknown default:
+            break
+        }
+    }
+
+    private func configureBackgroundLocationUpdates() {
+        let hasAlwaysAccess = locationManager.authorizationStatus == .authorizedAlways
+        locationManager.allowsBackgroundLocationUpdates = hasAlwaysAccess
+        locationManager.showsBackgroundLocationIndicator = hasAlwaysAccess
     }
 
     func searchDestination() async {
@@ -106,6 +125,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
         currentInstruction = ""
         isNavigating = true
         statusMessage = "Đang theo dõi hành trình. Chỉ dẫn sẽ tự cập nhật khi đến gần điểm rẽ."
+        if locationManager.authorizationStatus == .authorizedWhenInUse {
+            locationManager.requestAlwaysAuthorization()
+        }
+        configureBackgroundLocationUpdates()
         locationManager.startUpdatingLocation()
         if let currentLocation { updateNavigation(at: currentLocation, forceSend: true) }
     }
@@ -179,8 +202,14 @@ extension NavigationViewModel: CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
-            statusMessage = "Đã cấp quyền vị trí."
+            configureBackgroundLocationUpdates()
+            statusMessage = manager.authorizationStatus == .authorizedAlways
+                ? "Đã cấp quyền vị trí Luôn luôn; có thể tiếp tục dẫn đường khi chạy nền."
+                : "Đã cấp quyền khi dùng ứng dụng. Chọn Luôn luôn để dẫn đường khi khóa màn hình."
             manager.requestLocation()
+            if isNavigating {
+                manager.startUpdatingLocation()
+            }
         case .denied, .restricted:
             errorMessage = "Quyền vị trí bị từ chối hoặc bị giới hạn. Hãy kiểm tra Cài đặt iPhone."
         case .notDetermined:
