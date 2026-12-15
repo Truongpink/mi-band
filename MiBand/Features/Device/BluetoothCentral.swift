@@ -7,7 +7,6 @@ struct DeviceCandidate: Identifiable {
     let peripheral: CBPeripheral
     let rssi: Int?
     let advertisedName: String?
-
     var id: UUID { peripheral.identifier }
     var name: String { peripheral.name ?? advertisedName ?? "Thiết bị Bluetooth" }
 }
@@ -24,6 +23,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var authStatus = "Chưa xác thực Xiaomi."
     @Published private(set) var isAuthenticated = false
     @Published private(set) var batteryLevel: Int?
+    @Published private(set) var importedKeys: [BandKey] = []
+    @Published private(set) var keyImportStatus = "Chưa nhập khóa từ Mi Fitness."
 
     private static let xiaomiService = CBUUID(string: "FE95")
     private static let rxUUID = CBUUID(string: "005E")
@@ -87,6 +88,22 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
+    func importMiFitnessFolder(from url: URL) {
+        do {
+            importedKeys = try KeyLoader.load(from: url)
+            keyImportStatus = "Đã tìm thấy \(importedKeys.count) khóa. Chọn đúng thiết bị bên dưới."
+        } catch {
+            importedKeys = []
+            keyImportStatus = error.localizedDescription
+        }
+    }
+
+    func useImportedKey(_ candidate: BandKey) {
+        authKeyInput = candidate.hex
+        authStatus = "Đã chọn khóa cho \(candidate.name) (\(candidate.masked))."
+        saveAuthKeyAndAuthenticate()
+    }
+
     func saveAuthKeyAndAuthenticate() {
         let normalized = authKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard normalized.count == 32, let key = Self.decodeHex(normalized), key.count == 16 else {
@@ -122,7 +139,6 @@ final class BluetoothCentral: NSObject, ObservableObject {
             authStatus = "Cần xác thực Xiaomi thành công trước khi gửi chỉ dẫn."
             return
         }
-        // Xiaomi notification command. Use this app's package id, not Freeband's.
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd'T'HHmmss"
@@ -216,13 +232,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     private func startSession() {
-        guard let activePeripheral, rxCharacteristic?.isNotifying == true else { return }
+        guard rxCharacteristic?.isNotifying == true else { return }
         sessionReady = false
         txSequence = 0
         receiveBuffer.removeAll()
         connectionNote = "Đã mở kênh FE95. Đang thương lượng phiên Xiaomi V2…"
         sendFrame(MiFrame.encode(kind: MiFrame.kindSessionConfig, seq: 0, payload: MiFrame.startSessionPayload))
-        _ = activePeripheral
     }
 
     private func startAuthentication() {
@@ -252,7 +267,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     private func sendFrame(_ frame: Data) {
-        guard let peripheral = activePeripheral, let txCharacteristic else {
+        guard let peripheral = activePeripheral, txCharacteristic != nil else {
             connectionNote = "Chưa có đặc tính TX để gửi dữ liệu."
             return
         }
@@ -418,7 +433,6 @@ extension BluetoothCentral: CBPeripheralDelegate {
             channelNote = "FE95 có mặt nhưng thiếu RX 005E hoặc TX 005F."
             return
         }
-        let rxReady = rx.properties.contains(.notify) || rx.properties.contains(.indicate)
         if tx.properties.contains(.writeWithoutResponse) {
             txWriteType = .withoutResponse
         } else if tx.properties.contains(.write) {
@@ -427,6 +441,7 @@ extension BluetoothCentral: CBPeripheralDelegate {
             channelNote = "TX 005F không có quyền ghi."
             return
         }
+        let rxReady = rx.properties.contains(.notify) || rx.properties.contains(.indicate)
         guard rxReady else {
             channelNote = "RX 005E không hỗ trợ notify/indicate."
             return

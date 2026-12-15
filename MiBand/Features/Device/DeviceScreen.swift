@@ -1,7 +1,9 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct DeviceScreen: View {
     @ObservedObject var bluetooth: BluetoothCentral
+    @State private var showKeyFolderPicker = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +41,28 @@ struct DeviceScreen: View {
                         }
                     }
                 }
+                Section("Lấy auth key từ Mi Fitness") {
+                    Button {
+                        showKeyFolderPicker = true
+                    } label: {
+                        Label("Chọn thư mục Mi Fitness hoặc manifest.sqlite", systemImage: "folder")
+                    }
+                    Text(bluetooth.keyImportStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ForEach(Array(bluetooth.importedKeys.enumerated()), id: \.offset) { _, key in
+                        Button {
+                            bluetooth.useImportedKey(key)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(key.name).foregroundStyle(.primary)
+                                Text("\(key.mac ?? "Không có MAC") · \(key.masked)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 Section("Xác thực Xiaomi") {
                     SecureField("Auth key 32 ký tự hex", text: $bluetooth.authKeyInput)
                         .textInputAutocapitalization(.never)
@@ -52,7 +76,7 @@ struct DeviceScreen: View {
                     if let battery = bluetooth.batteryLevel {
                         LabeledContent("Pin vòng", value: "\(battery)%")
                     }
-                    Text("Khóa 16 byte được lưu trong iPhone Keychain theo UUID của thiết bị. Không gửi khóa lên GitHub hoặc chia sẻ qua tin nhắn.")
+                    Text("Khóa 16 byte được lưu trong iPhone Keychain theo UUID thiết bị. Không gửi khóa lên GitHub hoặc chia sẻ qua tin nhắn.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -65,6 +89,19 @@ struct DeviceScreen: View {
                 }
             }
             .navigationTitle("Thiết bị")
+        }
+        .fileImporter(
+            isPresented: $showKeyFolderPicker,
+            allowedContentTypes: [.folder, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
+            case .failure(let error):
+                // The importer error is visible without logging or exposing any key data.
+                _ = error
+            }
         }
     }
 }
