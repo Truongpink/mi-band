@@ -28,7 +28,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     private var offRouteSamples = 0
     private var isRecalculatingRoute = false
 
-    private var navigableSteps: [MKRouteStep] {
+    private var navigableSteps: [MKRoute.Step] {
         route?.steps.filter {
             !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.polyline.pointCount > 0
         } ?? []
@@ -313,7 +313,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         return nearest
     }
 
-    private func endpoint(of step: MKRouteStep) -> CLLocation? {
+    private func endpoint(of step: MKRoute.Step) -> CLLocation? {
         let line = step.polyline
         guard line.pointCount > 0 else { return nil }
         let coordinate = line.points()[line.pointCount - 1].coordinate
