@@ -138,8 +138,14 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     private func persistMiFitnessFolderBookmark(for url: URL) throws {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard url.startAccessingSecurityScopedResource() else {
+            throw NSError(
+                domain: "MiBand.MiFitnessFolder",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "iOS không cấp quyền truy cập thư mục đã chọn."]
+            )
+        }
+        defer { url.stopAccessingSecurityScopedResource() }
         let bookmark = try url.bookmarkData(
             options: .minimalBookmark,
             includingResourceValuesForKeys: nil,
