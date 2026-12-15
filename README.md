@@ -1,8 +1,8 @@
 # Mi Band Navigator for iOS
 
-Ứng dụng iOS độc lập đang được phát triển cho **Xiaomi Smart Band 9**, lấy các yêu cầu chức năng công khai của [BandNav](https://github.com/minhngoc2512/bandnav) làm tài liệu tham khảo.
+Ứng dụng iOS độc lập đang được phát triển cho **Xiaomi Smart Band 9**, tham khảo yêu cầu chức năng công khai của [BandNav](https://github.com/minhngoc2512/bandnav).
 
-> **Trạng thái:** SwiftUI + MapKit, phát hiện BLE FE95, tích hợp giao thức Xiaomi V2, lưu auth key vào Keychain và nhập khóa từ thư mục Mi Fitness qua Files. Chưa build/test trên iPhone và vòng thật; không coi mã nguồn đã commit là bằng chứng đã hoạt động.
+> **Trạng thái:** SwiftUI + MapKit, phát hiện BLE FE95, tích hợp giao thức Xiaomi V2, lưu auth key vào Keychain và nhập khóa từ thư mục Mi Fitness qua Files. Chưa build/test trên iPhone và vòng thật; mã nguồn đã commit không đồng nghĩa đã xác nhận hoạt động.
 
 ## Mục tiêu
 - Tìm kiếm điểm đến, tính tuyến đường ô tô và hiển thị các bước rẽ bằng MapKit.
@@ -13,24 +13,33 @@
 - Gửi thử chỉ dẫn lên vòng dưới dạng notification Xiaomi.
 - Giai đoạn tiếp theo: triển khai app/RPK BandNav để có màn hình điều hướng thường trực và cập nhật tự động.
 
+## Khả năng tương thích
+- Deployment Target: **iOS 16.0 trở lên**.
+- Bundle ID cố định: `com.truongpink.MiBand`.
+- Workflow đóng gói IPA dùng ad-hoc signing (không cần Apple Developer Account, Apple distribution certificate hay provisioning profile), dành cho cài đặt qua TrollStore.
+- Không bảo đảm tương thích với mọi biến thể/firmware Mi Band 9 trước khi kiểm thử trên thiết bị thật.
+
 ## Khác biệt iOS
 iOS không cung cấp Notification Listener để đọc nội dung thông báo Google Maps từ ứng dụng khác. Ứng dụng dùng bản đồ và tuyến đường riêng. Quyền chạy nền CoreLocation/CoreBluetooth cũng bị giới hạn; cần kiểm thử trên iPhone thật trước khi tuyên bố hỗ trợ dẫn đường liên tục khi khóa màn hình.
+
+## Build IPA bằng GitHub Actions
+Chỉ có **một workflow**: [Build TrollStore IPA](.github/workflows/ios-unsigned-ipa.yml). Workflow chỉ chạy khi anh chủ động vào **Actions → Build TrollStore IPA → Run workflow**; repository không tự chạy build.
+
+Workflow:
+1. Build app cho iOS với ad-hoc code signing (identity `-`).
+2. Không sử dụng chứng chỉ Apple, provisioning profile hoặc secret ký ứng dụng.
+3. Kiểm tra chữ ký và cấu trúc IPA.
+4. Tạo artifact tên `BandNav-TrollStore-IPA`, bên trong là file `BandNav-TrollStore.ipa`.
+
+GitHub Actions tải artifact dưới dạng ZIP chứa file IPA; giải nén artifact trên iPhone rồi mở file IPA bằng TrollStore. Không cài trực tiếp file ZIP artifact.
 
 ## Cấu trúc
 - `MiBand/App`: điểm vào SwiftUI và giao diện chính.
 - `MiBand/Features/Navigation`: tìm kiếm, định tuyến và hiển thị các bước rẽ.
 - `MiBand/Features/Device`: phát hiện thiết bị, GATT, xác thực, Keychain và nhập khóa.
 - `MiBand/Models`: mô hình dữ liệu chỉ dẫn.
-- `.github/workflows/ios-ipa.yml`: build IPA đã ký (cần Apple signing secrets).
-- `.github/workflows/ios-unsigned-ipa.yml`: build IPA chưa ký để kiểm tra biên dịch/sideload.
 
-## Build IPA
-Cả hai workflow chỉ chạy khi quản trị viên chủ động chọn **Actions → workflow → Run workflow**.
-
-- **Build Unsigned iOS IPA:** không cần Apple certificate; tạo IPA chưa ký. IPA này không cài trực tiếp bằng cách chạm vào file, cần SideStore/AltStore hoặc công cụ ký tương thích. GitHub lưu artifact trong gói tải xuống; bên trong có file `.ipa`.
-- **Build iOS IPA:** tạo IPA đã ký, cần repository secrets `IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_BUNDLE_ID`. Bundle ID mặc định là `com.truongpink.MiBand`. Ad Hoc yêu cầu UDID iPhone đã đăng ký.
-
-Không commit certificate, profile, auth key hoặc bí mật vào repository.
+Không commit certificate, provisioning profile, auth key hoặc bí mật vào repository.
 
 ## Nguồn tham khảo và quyền sử dụng
 Repo Android nguồn công khai README, trang giới thiệu, ảnh minh họa và bản vá Gadgetbridge; APK Android không phải mã nguồn có thể chuyển đổi trực tiếp. README nguồn nêu Navigator hiện hành là phần mềm miễn phí, không được bán lại. Repo này là triển khai iOS độc lập, không sao chép APK, mã độc quyền hoặc tài sản hình ảnh nguồn.
