@@ -26,17 +26,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          xcodebuild \\
-            -project MiBand.xcodeproj \\
-            -scheme MiBand \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -destination "generic/platform=iOS" \\
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \\
-            CODE_SIGNING_ALLOWED=NO \\
-            CODE_SIGNING_REQUIRED=NO \\
-            CODE_SIGN_IDENTITY="" \\
+          xcodebuild \
+            -project MiBand.xcodeproj \
+            -scheme MiBand \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
 
           APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/MiBand.app"
@@ -79,8 +79,8 @@ jobs:
           test -s "$IPA_PATH"
 
           # The release asset is the .ipa itself, not an Actions artifact ZIP.
-          gh release create "$TAG" "$IPA_PATH" \\
-            --title "MiBand $NEXT" \\
+          gh release create "$TAG" "$IPA_PATH" \
+            --title "MiBand $NEXT" \
             --notes "TrollStore IPA build $NEXT. Install with TrollStore."
 
           echo "Published $TAG as miband$NEXT.ipa"
