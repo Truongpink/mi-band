@@ -60,7 +60,7 @@ struct NavigationScreen: View {
                 }
 
                 if !viewModel.searchResults.isEmpty {
-                    List(viewModel.searchResults, id: \.self) { item in
+                    List(Array(viewModel.searchResults.enumerated()), id: \.offset) { _, item in
                         Button {
                             Task {
                                 await viewModel.calculateRoute(to: item)
