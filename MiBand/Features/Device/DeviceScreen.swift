@@ -42,7 +42,7 @@ struct DeviceScreen: View {
                     }
                 }
                 Section("Thiết lập tự động dẫn đường") {
-                    Text("Lần đầu, hãy kết nối vòng tại đây và lưu Auth Key. Những lần sau, MiBand sẽ tự kết nối cục bộ tới vòng đã chọn khi cần gửi chỉ dẫn, rồi đóng phiên cục bộ khi kết thúc hành trình.")
+                    Text("Thiết lập lần đầu: kết nối vòng tại đây. Nếu Auth Key đã lưu trong Keychain, MiBand sẽ tự nạp; nếu chưa, hãy nhập hoặc lấy khóa từ Mi Fitness và xác thực. Sau khi đã chọn vòng một lần, các hành trình sau sẽ tự kết nối cục bộ để gửi chỉ dẫn rồi đóng phiên khi kết thúc.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
