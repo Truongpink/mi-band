@@ -31,6 +31,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private static let txUUID = CBUUID(string: "005F")
     private static let keychainService = "com.truongpink.mi-band.auth"
     private static let preferredPeripheralKey = "com.truongpink.mi-band.preferred-peripheral"
+    private static let miFitnessBookmarkKey = "com.truongpink.mi-band.mi-fitness-folder-bookmark"
 
     private var central: CBCentralManager!
     private var activePeripheral: CBPeripheral?
@@ -56,6 +57,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             queue: .main,
             options: [CBCentralManagerOptionRestoreIdentifierKey: "com.truongpink.MiBand.central"]
         )
+        restoreMiFitnessFolderBookmark()
     }
 
     func startScan() {
@@ -115,13 +117,53 @@ final class BluetoothCentral: NSObject, ObservableObject {
         keyImportStatus = message
     }
 
-    func importMiFitnessFolder(from url: URL) {
+    func importMiFitnessFolder(from url: URL, saveBookmark: Bool = true) {
+        var bookmarkNote = " Đã khôi phục quyền truy cập thư mục đã lưu."
+        if saveBookmark {
+            do {
+                try persistMiFitnessFolderBookmark(for: url)
+                bookmarkNote = " Đã ghi nhớ quyền truy cập thư mục cho lần mở sau."
+            } catch {
+                bookmarkNote = " Chưa ghi nhớ được quyền thư mục: \(error.localizedDescription)"
+            }
+        }
+
         do {
             importedKeys = try KeyLoader.load(from: url)
-            keyImportStatus = "Đã tìm thấy \(importedKeys.count) khóa. Chọn đúng thiết bị bên dưới."
+            keyImportStatus = "Đã tìm thấy \(importedKeys.count) khóa. Chọn đúng thiết bị bên dưới.\(bookmarkNote)"
         } catch {
             importedKeys = []
-            keyImportStatus = error.localizedDescription
+            keyImportStatus = "\(error.localizedDescription)\(bookmarkNote)"
+        }
+    }
+
+    private func persistMiFitnessFolderBookmark(for url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let bookmark = try url.bookmarkData(
+            options: .minimalBookmark,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        UserDefaults.standard.set(bookmark, forKey: Self.miFitnessBookmarkKey)
+    }
+
+    private func restoreMiFitnessFolderBookmark() {
+        guard let bookmark = UserDefaults.standard.data(forKey: Self.miFitnessBookmarkKey) else { return }
+        do {
+            var isStale = false
+            let url = try URL(
+                resolvingBookmarkData: bookmark,
+                options: [],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            )
+            if isStale {
+                try persistMiFitnessFolderBookmark(for: url)
+            }
+            importMiFitnessFolder(from: url, saveBookmark: false)
+        } catch {
+            keyImportStatus = "Không khôi phục được quyền thư mục Mi Fitness. Hãy chọn lại thư mục: \(error.localizedDescription)"
         }
     }
 
