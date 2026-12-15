@@ -245,6 +245,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         guard !isRecalculatingRoute, let destination = selectedDestination else { return }
         isRecalculatingRoute = true
         offRouteSamples = 0
+        errorMessage = nil
         statusMessage = "Đã lệch khỏi tuyến đường. Đang tự tính lại…"
 
         let destinationCoordinate = destination.placemark.coordinate
@@ -262,6 +263,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
                       selectedDestination?.placemark.coordinate.longitude == destinationCoordinate.longitude,
                       let updatedRoute = response.routes.first else { return }
                 route = updatedRoute
+                errorMessage = nil
                 currentStepIndex = 0
                 lastSentDistanceBucket = nil
                 lastSentCueStage = nil
