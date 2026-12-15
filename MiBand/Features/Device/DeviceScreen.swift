@@ -1,5 +1,5 @@
 import SwiftUI
-import UniformTypeIdentifiers
+import UIKit
 
 struct DeviceScreen: View {
     @ObservedObject var bluetooth: BluetoothCentral
@@ -116,17 +116,72 @@ struct DeviceScreen: View {
                 bluetooth.reportKeyImportError("Không đọc được thư mục Mi Fitness: \(error.localizedDescription)")
             }
         }
-        .fileImporter(
-            isPresented: $showManifestFilePicker,
-            allowedContentTypes: [.data],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
-            case .failure(let error):
-                bluetooth.reportKeyImportError("Không đọc được manifest.sqlite: \(error.localizedDescription)")
+        .sheet(isPresented: $showManifestFilePicker) {
+            ManifestFileDocumentPicker(
+                isPresented: $showManifestFilePicker,
+                onPick: { url in
+                    guard url.lastPathComponent.lowercased() == "manifest.sqlite" else {
+                        bluetooth.reportKeyImportError("Anh hãy chọn đúng file manifest.sqlite.")
+                        return
+                    }
+                    bluetooth.reportKeyImportError("Đã chọn manifest.sqlite. Đang đọc file…")
+                    Task { @MainActor in
+                        await Task.yield()
+                        bluetooth.importMiFitnessFolder(from: url)
+                    }
+                },
+                onCancel: {
+                    bluetooth.reportKeyImportError("Đã hủy chọn file manifest.sqlite.")
+                }
+            )
+            .ignoresSafeArea()
+        }
+    }
+}
+
+/// Uses the native Files document picker and opens the selected file in place.
+/// The URL is consumed immediately by KeyLoader while its security-scoped access is active.
+private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.item],
+            asCopy: false
+        )
+        picker.delegate = context.coordinator
+        picker.shouldShowFileExtensions = true
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let parent: ManifestFileDocumentPicker
+
+        init(_ parent: ManifestFileDocumentPicker) {
+            self.parent = parent
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else {
+                parent.isPresented = false
+                return
             }
+            parent.isPresented = false
+            parent.onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.isPresented = false
+            parent.onCancel()
         }
     }
 }
