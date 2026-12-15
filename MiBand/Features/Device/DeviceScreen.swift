@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct DeviceScreen: View {
     @ObservedObject var bluetooth: BluetoothCentral
     @State private var showKeyFolderPicker = false
+    @State private var showManifestFilePicker = false
 
     var body: some View {
         NavigationStack {
@@ -50,8 +51,16 @@ struct DeviceScreen: View {
                     Button {
                         showKeyFolderPicker = true
                     } label: {
-                        Label("Chọn thư mục Mi Fitness hoặc manifest.sqlite", systemImage: "folder")
+                        Label("Chọn thư mục Mi Fitness", systemImage: "folder")
                     }
+                    Button {
+                        showManifestFilePicker = true
+                    } label: {
+                        Label("Chọn file manifest.sqlite", systemImage: "doc")
+                    }
+                    Text("Nếu chọn file riêng lẻ, hãy bảo đảm thư mục data (nếu có) nằm cạnh manifest.sqlite. Chọn cả thư mục VirtualDevice_registerList sẽ giữ được dữ liệu phụ trợ.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Text(bluetooth.keyImportStatus)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -97,14 +106,26 @@ struct DeviceScreen: View {
         }
         .fileImporter(
             isPresented: $showKeyFolderPicker,
-            allowedContentTypes: [.folder, .data],
+            allowedContentTypes: [.folder],
             allowsMultipleSelection: false
         ) { result in
             switch result {
             case .success(let urls):
                 if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
             case .failure(let error):
-                bluetooth.reportKeyImportError("Không đọc được file/thư mục: \(error.localizedDescription)")
+                bluetooth.reportKeyImportError("Không đọc được thư mục Mi Fitness: \(error.localizedDescription)")
+            }
+        }
+        .fileImporter(
+            isPresented: $showManifestFilePicker,
+            allowedContentTypes: [UTType(filenameExtension: "sqlite") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
+            case .failure(let error):
+                bluetooth.reportKeyImportError("Không đọc được manifest.sqlite: \(error.localizedDescription)")
             }
         }
     }
