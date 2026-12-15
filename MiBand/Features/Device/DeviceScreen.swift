@@ -12,14 +12,14 @@ struct DeviceScreen: View {
                         bluetooth.isScanning ? bluetooth.stopScan() : bluetooth.startScan()
                     } label: {
                         Label(
-                            bluetooth.isScanning ? "Dừng tìm kiếm" : "Tìm thiết bị ở gần",
+                            bluetooth.isScanning ? "Dừng tìm kiếm" : "Tìm thiết bị Xiaomi",
                             systemImage: bluetooth.isScanning ? "stop.circle" : "dot.radiowaves.left.and.right"
                         )
                     }
                 }
                 Section("Thiết bị tìm thấy") {
                     if bluetooth.devices.isEmpty {
-                        Text("Chưa tìm thấy thiết bị. Hãy bật Bluetooth và để vòng đeo ở gần iPhone.")
+                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth, để vòng gần iPhone và đóng Mi Fitness nếu nó đang giữ kết nối.")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(bluetooth.devices) { device in
@@ -32,7 +32,8 @@ struct DeviceScreen: View {
                                         Text(device.id.uuidString).font(.caption2).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text("\(device.rssi) dBm").font(.caption.monospacedDigit())
+                                    Text(device.rssi.map { "\($0) dBm" } ?? "Đã kết nối iOS")
+                                        .font(.caption.monospacedDigit())
                                 }
                             }
                         }
@@ -40,7 +41,8 @@ struct DeviceScreen: View {
                 }
                 Section("Trạng thái kết nối") {
                     Text(bluetooth.connectionNote)
-                    Text("Giai đoạn này chỉ kiểm tra phát hiện và kết nối BLE. Chưa có xác thực/mã hóa Xiaomi, giao thức ứng dụng trên vòng hoặc lệnh gửi chỉ dẫn.")
+                    Text(bluetooth.channelNote)
+                    Text("Có FE95 và 005E/005F chỉ xác nhận được kênh GATT V2. Ứng dụng vẫn cần xác thực bằng auth key, hoàn tất mã hóa và kiểm thử lệnh trước khi gửi chỉ dẫn.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
