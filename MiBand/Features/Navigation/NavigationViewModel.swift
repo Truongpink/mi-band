@@ -224,14 +224,18 @@ final class NavigationViewModel: NSObject, ObservableObject {
         let distanceText = Measurement(value: distance, unit: UnitLength.meters)
             .formatted(.measurement(width: .abbreviated, usage: .road))
         let nextStep = steps[safe: currentStepIndex + 1]
-        let cueStage = distance <= 50 ? 2 : (distance <= 150 ? 1 : 0)
-        switch cueStage {
-        case 2:
-            currentInstruction = "Sắp đến: \(nextStep?.instructions ?? step.instructions)"
-        case 1:
-            currentInstruction = "\(nextStep?.instructions ?? step.instructions) · trong \(distanceText)"
-        default:
-            currentInstruction = "\(step.instructions) · còn \(distanceText) đến điểm rẽ"
+        let cueStage = nextStep == nil ? 0 : (distance <= 50 ? 2 : (distance <= 150 ? 1 : 0))
+        if let nextStep {
+            switch cueStage {
+            case 2:
+                currentInstruction = "Sắp đến: \(nextStep.instructions)"
+            case 1:
+                currentInstruction = "\(nextStep.instructions) · trong \(distanceText)"
+            default:
+                currentInstruction = "\(step.instructions) · còn \(distanceText) đến điểm rẽ"
+            }
+        } else {
+            currentInstruction = "\(step.instructions) · còn \(distanceText) đến điểm đến"
         }
         statusMessage = "Đang dẫn đường · bước \(currentStepIndex + 1)/\(steps.count)"
         navigationUpdateID += 1
