@@ -4,25 +4,14 @@ import SwiftUI
 struct NavigationScreen: View {
     @ObservedObject var viewModel: NavigationViewModel
     @ObservedObject var bluetooth: BluetoothCentral
-    @State private var cameraPosition: MapCameraPosition = .automatic
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                Map(position: $cameraPosition) {
-                    if let route = viewModel.route {
-                        MapPolyline(route.polyline).stroke(.cyan, lineWidth: 6)
-                    }
-                    if let location = viewModel.currentLocation {
-                        Annotation("Vị trí hiện tại", coordinate: location.coordinate) {
-                            Circle().fill(.blue).frame(width: 14, height: 14)
-                                .overlay(Circle().stroke(.white, lineWidth: 3))
-                        }
-                    }
-                }
-                .frame(height: 250)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                .padding(.horizontal)
+                RouteMapView(route: viewModel.route, currentLocation: viewModel.currentLocation)
+                    .frame(height: 250)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal)
 
                 HStack {
                     TextField("Nhập điểm đến…", text: $viewModel.destinationQuery)
@@ -48,7 +37,6 @@ struct NavigationScreen: View {
                     if viewModel.route != nil {
                         Button("Xóa hành trình", role: .destructive) {
                             viewModel.clearRoute()
-                            cameraPosition = .automatic
                         }
                         .buttonStyle(.bordered)
                     }
@@ -63,12 +51,7 @@ struct NavigationScreen: View {
                 if !viewModel.searchResults.isEmpty {
                     List(Array(viewModel.searchResults.enumerated()), id: \.offset) { _, item in
                         Button {
-                            Task {
-                                await viewModel.calculateRoute(to: item)
-                                if let route = viewModel.route {
-                                    cameraPosition = .rect(route.polyline.boundingMapRect)
-                                }
-                            }
+                            Task { await viewModel.calculateRoute(to: item) }
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.name ?? "Địa điểm").foregroundStyle(.primary)
@@ -126,10 +109,57 @@ struct NavigationScreen: View {
             .padding(.top, 8)
             .navigationTitle("Mi Band Navigator")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Text("Band 9").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
                 }
             }
+        }
+    }
+}
+
+private struct RouteMapView: UIViewRepresentable {
+    let route: MKRoute?
+    let currentLocation: CLLocation?
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView(frame: .zero)
+        map.delegate = context.coordinator
+        map.showsUserLocation = true
+        map.userTrackingMode = .none
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        map.removeOverlays(map.overlays)
+        if let route {
+            map.addOverlay(route.polyline)
+            map.setVisibleMapRect(
+                route.polyline.boundingMapRect,
+                edgePadding: UIEdgeInsets(top: 36, left: 28, bottom: 36, right: 28),
+                animated: true
+            )
+        } else if let currentLocation {
+            map.setRegion(
+                MKCoordinateRegion(
+                    center: currentLocation.coordinate,
+                    span: MKCoordinateSpan(latitudeDelta: 0.025, longitudeDelta: 0.025)
+                ),
+                animated: true
+            )
+        }
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let polyline = overlay as? MKPolyline else {
+                return MKOverlayRenderer(overlay: overlay)
+            }
+            let renderer = MKPolylineRenderer(polyline: polyline)
+            renderer.strokeColor = .systemCyan
+            renderer.lineWidth = 6
+            return renderer
         }
     }
 }
