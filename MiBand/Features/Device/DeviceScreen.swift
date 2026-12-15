@@ -132,7 +132,7 @@ struct DeviceScreen: View {
                     }
                 },
                 onCancel: {
-                    bluetooth.reportKeyImportError("Đã hủy chọn file manifest.sqlite.")
+                    bluetooth.reportKeyImportError("Chưa chọn file hoặc đã chọn nhiều file. Hãy chọn đúng một file manifest.sqlite.")
                 }
             )
             .ignoresSafeArea()
