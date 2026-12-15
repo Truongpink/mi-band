@@ -68,19 +68,13 @@ struct NavigationScreen: View {
                         Text(viewModel.selectedDestination?.name ?? "Tuyến đường").font(.headline)
                         Text("Còn \(Measurement(value: route.distance, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) · khoảng \(Int(route.expectedTravelTime / 60)) phút")
                             .font(.subheadline).foregroundStyle(.secondary)
-                        if let firstStep = route.steps.first(where: { !$0.instructions.isEmpty }) {
-                            Button {
-                                let distance = Measurement(value: firstStep.distance, unit: UnitLength.meters)
-                                    .formatted(.measurement(width: .abbreviated, usage: .road))
-                                bluetooth.sendNavigationNotification(
-                                    title: viewModel.selectedDestination?.name ?? "Dẫn đường",
-                                    body: "\(firstStep.instructions) · \(distance)"
-                                )
-                            } label: {
-                                Label("Gửi bước rẽ đầu tiên lên vòng (thử nghiệm)", systemImage: "arrow.up.circle")
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(!bluetooth.isAuthenticated)
+                        if viewModel.isNavigating {
+                            Label("Đang dẫn đường tự động", systemImage: "location.north.line.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.cyan)
+                            Text(viewModel.currentInstruction.isEmpty ? "Đang xác định bước rẽ tiếp theo…" : viewModel.currentInstruction)
+                                .font(.footnote)
+                                .foregroundStyle(.primary)
                         }
                         Text("Các bước rẽ:").font(.subheadline.weight(.semibold))
                         ScrollView {
@@ -112,6 +106,16 @@ struct NavigationScreen: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Text("Band 9").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
                 }
+            }
+            .onChange(of: viewModel.navigationUpdateID) { _ in
+                guard viewModel.isNavigating else { return }
+                bluetooth.sendNavigationNotification(
+                    title: viewModel.selectedDestination?.name ?? "Dẫn đường",
+                    body: viewModel.currentInstruction
+                )
+            }
+            .onChange(of: viewModel.navigationFinishedID) { _ in
+                bluetooth.disconnectAfterNavigation()
             }
         }
     }
