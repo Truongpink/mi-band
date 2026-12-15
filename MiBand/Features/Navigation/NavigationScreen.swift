@@ -3,6 +3,7 @@ import SwiftUI
 
 struct NavigationScreen: View {
     @ObservedObject var viewModel: NavigationViewModel
+    @ObservedObject var bluetooth: BluetoothCentral
     @State private var cameraPosition: MapCameraPosition = .automatic
 
     var body: some View {
@@ -19,7 +20,7 @@ struct NavigationScreen: View {
                         }
                     }
                 }
-                .frame(height: 270)
+                .frame(height: 250)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .padding(.horizontal)
 
@@ -76,7 +77,7 @@ struct NavigationScreen: View {
                         }
                     }
                     .listStyle(.plain)
-                    .frame(maxHeight: 145)
+                    .frame(maxHeight: 130)
                 }
 
                 if let route = viewModel.route {
@@ -84,6 +85,20 @@ struct NavigationScreen: View {
                         Text(viewModel.selectedDestination?.name ?? "Tuyến đường").font(.headline)
                         Text("Còn \(Measurement(value: route.distance, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) · khoảng \(Int(route.expectedTravelTime / 60)) phút")
                             .font(.subheadline).foregroundStyle(.secondary)
+                        if let firstStep = route.steps.first(where: { !$0.instructions.isEmpty }) {
+                            Button {
+                                let distance = Measurement(value: firstStep.distance, unit: UnitLength.meters)
+                                    .formatted(.measurement(width: .abbreviated, usage: .road))
+                                bluetooth.sendNavigationNotification(
+                                    title: viewModel.selectedDestination?.name ?? "Dẫn đường",
+                                    body: "\(firstStep.instructions) · \(distance)"
+                                )
+                            } label: {
+                                Label("Gửi bước rẽ đầu tiên lên vòng (thử nghiệm)", systemImage: "arrow.up.circle")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!bluetooth.isAuthenticated)
+                        }
                         Text("Các bước rẽ:").font(.subheadline.weight(.semibold))
                         ScrollView {
                             VStack(alignment: .leading, spacing: 8) {
@@ -102,7 +117,7 @@ struct NavigationScreen: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: 125)
+                        .frame(maxHeight: 105)
                     }
                     .padding(.horizontal)
                 }

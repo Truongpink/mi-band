@@ -1,6 +1,7 @@
 import Combine
 import CoreBluetooth
 import Foundation
+import Security
 
 struct DeviceCandidate: Identifiable {
     let peripheral: CBPeripheral
@@ -19,13 +20,30 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var connectedName: String?
     @Published private(set) var connectionNote = "Chưa kết nối thiết bị."
     @Published private(set) var channelNote = "Chưa kiểm tra dịch vụ FE95."
+    @Published var authKeyInput = ""
+    @Published private(set) var authStatus = "Chưa xác thực Xiaomi."
+    @Published private(set) var isAuthenticated = false
+    @Published private(set) var batteryLevel: Int?
 
     private static let xiaomiService = CBUUID(string: "FE95")
     private static let rxUUID = CBUUID(string: "005E")
     private static let txUUID = CBUUID(string: "005F")
+    private static let keychainService = "com.truongpink.mi-band.auth"
 
     private var central: CBCentralManager!
     private var activePeripheral: CBPeripheral?
+    private var rxCharacteristic: CBCharacteristic?
+    private var txCharacteristic: CBCharacteristic?
+    private var txWriteType: CBCharacteristicWriteType = .withoutResponse
+    private var writeQueue: [Data] = []
+    private var awaitingWriteResponse = false
+    private var receiveBuffer: [UInt8] = []
+    private var txSequence: UInt8 = 0
+    private var phoneNonce = Data()
+    private var authKey: Data?
+    private var sessionKeys: MiAuth.SessionKeys?
+    private var sessionReady = false
+    private var isAuthenticating = false
 
     override init() {
         super.init()
@@ -40,14 +58,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
         devices.removeAll()
         isScanning = true
         stateText = "Đang kiểm tra thiết bị iOS đã kết nối và tìm FE95…"
-
-        // iOS may already own the connection on behalf of Mi Fitness. A normal
-        // scan won't necessarily rediscover a peripheral that is already connected.
         let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
         for peripheral in systemConnected {
             addCandidate(peripheral, rssi: nil, advertisedName: nil)
         }
-
         central.scanForPeripherals(withServices: [Self.xiaomiService], options: nil)
     }
 
@@ -59,17 +73,77 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     func connect(_ candidate: DeviceCandidate) {
         stopScan()
+        resetProtocol()
         activePeripheral = candidate.peripheral
         connectedName = candidate.name
+        loadSavedAuthKey()
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
-
         if candidate.peripheral.state == .connected {
             candidate.peripheral.delegate = self
             candidate.peripheral.discoverServices([Self.xiaomiService])
         } else {
             central.connect(candidate.peripheral, options: nil)
         }
+    }
+
+    func saveAuthKeyAndAuthenticate() {
+        let normalized = authKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.count == 32, let key = Self.decodeHex(normalized), key.count == 16 else {
+            authStatus = "Auth key phải có đúng 32 ký tự hex (16 byte)."
+            return
+        }
+        guard let activePeripheral else {
+            authStatus = "Hãy kết nối vòng trước khi lưu auth key."
+            return
+        }
+        var query = keychainQuery(for: activePeripheral.identifier)
+        let value = Data(normalized.utf8)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: value] as CFDictionary)
+        if status == errSecItemNotFound {
+            query[kSecValueData as String] = value
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            let addStatus = SecItemAdd(query as CFDictionary, nil)
+            guard addStatus == errSecSuccess else {
+                authStatus = "Không lưu được auth key vào iPhone Keychain (\(addStatus))."
+                return
+            }
+        } else if status != errSecSuccess {
+            authStatus = "Không lưu được auth key vào iPhone Keychain (\(status))."
+            return
+        }
+        authKey = key
+        authStatus = "Đã lưu auth key an toàn trên iPhone."
+        if sessionReady { startAuthentication() }
+    }
+
+    func sendNavigationNotification(title: String, body: String) {
+        guard isAuthenticated else {
+            authStatus = "Cần xác thực Xiaomi thành công trước khi gửi chỉ dẫn."
+            return
+        }
+        // Xiaomi notification command. Use this app's package id, not Freeband's.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss"
+        var n3 = PBWriter()
+        n3.string(1, "com.truongpink.MiBand")
+        n3.string(2, "Mi Band Navigator")
+        n3.string(3, title)
+        n3.string(4, "")
+        n3.string(5, body)
+        n3.string(6, formatter.string(from: Date()))
+        n3.varint(7, UInt64(UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970))))
+        var n2 = PBWriter()
+        n2.message(1, n3)
+        var notification = PBWriter()
+        notification.message(3, n2)
+        var command = PBWriter()
+        command.varint(1, 7)
+        command.varint(2, 0)
+        command.message(9, notification)
+        sendCommand(command.data, encrypted: true)
+        authStatus = "Đã gửi yêu cầu thông báo chỉ dẫn lên vòng. Cần xác nhận hiển thị thực tế."
     }
 
     private func addCandidate(_ peripheral: CBPeripheral, rssi: Int?, advertisedName: String?) {
@@ -84,6 +158,196 @@ final class BluetoothCentral: NSObject, ObservableObject {
             devices.append(DeviceCandidate(peripheral: peripheral, rssi: rssi, advertisedName: advertisedName))
         }
         devices.sort { ($0.rssi ?? -100) > ($1.rssi ?? -100) }
+    }
+
+    private func keychainQuery(for id: UUID) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: id.uuidString
+        ]
+    }
+
+    private func loadSavedAuthKey() {
+        guard let activePeripheral else { return }
+        var query = keychainQuery(for: activePeripheral.identifier)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let text = String(data: data, encoding: .utf8),
+              let key = Self.decodeHex(text), key.count == 16 else {
+            authKey = nil
+            authKeyInput = ""
+            authStatus = "Chưa có auth key cho thiết bị này."
+            return
+        }
+        authKey = key
+        authKeyInput = text
+        authStatus = "Đã nạp auth key từ Keychain."
+    }
+
+    private static func decodeHex(_ text: String) -> Data? {
+        let bytes = Array(text.utf8)
+        guard bytes.count == 32 else { return nil }
+        var output = Data()
+        for index in stride(from: 0, to: bytes.count, by: 2) {
+            guard let high = UInt8(String(UnicodeScalar(bytes[index])), radix: 16),
+                  let low = UInt8(String(UnicodeScalar(bytes[index + 1])), radix: 16) else { return nil }
+            output.append((high << 4) | low)
+        }
+        return output
+    }
+
+    private func resetProtocol() {
+        rxCharacteristic = nil
+        txCharacteristic = nil
+        writeQueue.removeAll()
+        awaitingWriteResponse = false
+        receiveBuffer.removeAll()
+        txSequence = 0
+        phoneNonce.removeAll()
+        sessionKeys = nil
+        sessionReady = false
+        isAuthenticating = false
+        isAuthenticated = false
+        batteryLevel = nil
+    }
+
+    private func startSession() {
+        guard let activePeripheral, rxCharacteristic?.isNotifying == true else { return }
+        sessionReady = false
+        txSequence = 0
+        receiveBuffer.removeAll()
+        connectionNote = "Đã mở kênh FE95. Đang thương lượng phiên Xiaomi V2…"
+        sendFrame(MiFrame.encode(kind: MiFrame.kindSessionConfig, seq: 0, payload: MiFrame.startSessionPayload))
+        _ = activePeripheral
+    }
+
+    private func startAuthentication() {
+        guard sessionReady, let authKey, !isAuthenticating, !isAuthenticated else { return }
+        var nonce = Data(count: 16)
+        let randomStatus = nonce.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard randomStatus == errSecSuccess else {
+            authStatus = "Không tạo được nonce bảo mật."
+            return
+        }
+        phoneNonce = nonce
+        isAuthenticating = true
+        authStatus = "Đang xác thực Xiaomi…"
+        sendCommand(MiAuth.nonceCommand(phoneNonce: phoneNonce), encrypted: false)
+    }
+
+    private func sendCommand(_ protobuf: Data, encrypted: Bool) {
+        var body = protobuf
+        if encrypted {
+            guard let sessionKeys else { return }
+            body = MiCrypto.ctr(key: sessionKeys.encryptionKey, protobuf)
+        }
+        let payload = Data([0x01, encrypted ? 0x02 : 0x01]) + body
+        let frame = MiFrame.encode(kind: MiFrame.kindData, seq: txSequence, payload: payload)
+        txSequence &+= 1
+        sendFrame(frame)
+    }
+
+    private func sendFrame(_ frame: Data) {
+        guard let peripheral = activePeripheral, let txCharacteristic else {
+            connectionNote = "Chưa có đặc tính TX để gửi dữ liệu."
+            return
+        }
+        let maximum = max(20, peripheral.maximumWriteValueLength(for: txWriteType))
+        for offset in stride(from: 0, to: frame.count, by: maximum) {
+            let end = min(offset + maximum, frame.count)
+            writeQueue.append(frame.subdata(in: offset..<end))
+        }
+        pumpWrites()
+    }
+
+    private func pumpWrites() {
+        guard let peripheral = activePeripheral, let txCharacteristic else { return }
+        if txWriteType == .withoutResponse {
+            while !writeQueue.isEmpty && peripheral.canSendWriteWithoutResponse {
+                peripheral.writeValue(writeQueue.removeFirst(), for: txCharacteristic, type: .withoutResponse)
+            }
+        } else if !awaitingWriteResponse, !writeQueue.isEmpty {
+            awaitingWriteResponse = true
+            peripheral.writeValue(writeQueue.removeFirst(), for: txCharacteristic, type: .withResponse)
+        }
+    }
+
+    private func receive(_ chunk: Data) {
+        receiveBuffer.append(contentsOf: chunk)
+        for packet in MiFrame.drain(&receiveBuffer) {
+            switch packet.kind {
+            case MiFrame.kindSessionConfig:
+                sessionReady = true
+                connectionNote = "Đã thương lượng phiên Xiaomi V2."
+                if authKey != nil {
+                    startAuthentication()
+                } else {
+                    authStatus = "Kênh sẵn sàng. Nhập auth key 16 byte để xác thực."
+                }
+            case MiFrame.kindData:
+                sendFrame(MiFrame.encode(kind: MiFrame.kindAck, seq: packet.seq, payload: Data()))
+                decodeCommand(packet)
+            default:
+                break
+            }
+        }
+    }
+
+    private func decodeCommand(_ packet: MiFrame.Packet) {
+        guard packet.payload.count >= 2 else { return }
+        let channel = packet.payload[0] & 0x0F
+        let opcode = packet.payload[1]
+        guard channel == 1 else { return }
+        var body = Data(packet.payload.dropFirst(2))
+        if opcode == 2 {
+            guard let sessionKeys else { return }
+            body = MiCrypto.ctr(key: sessionKeys.decryptionKey, body)
+        }
+        guard let command = PBMessage(body) else { return }
+        let type = command.varints[1] ?? 0
+        let subtype = command.varints[2] ?? 0
+
+        if type == MiAuth.commandTypeAuth && subtype == MiAuth.subtypeNonce {
+            guard let verify = command.message(3)?.message(31),
+                  let watchNonce = verify.blobs[1],
+                  let watchHmac = verify.blobs[2],
+                  let authKey else {
+                authStatus = "Phản hồi xác thực không hợp lệ hoặc vòng từ chối phiên."
+                isAuthenticating = false
+                return
+            }
+            guard let result = MiAuth.confirmCommand(
+                authKey: authKey,
+                phoneNonce: phoneNonce,
+                watchNonce: watchNonce,
+                watchHmac: watchHmac,
+                deviceName: "Mi Band Navigator"
+            ) else {
+                authStatus = "Auth key không khớp với vòng. Kiểm tra lại khóa từ Mi Fitness."
+                isAuthenticating = false
+                return
+            }
+            sessionKeys = result.keys
+            sendCommand(result.command, encrypted: false)
+            return
+        }
+
+        if type == MiAuth.commandTypeAuth && subtype == MiAuth.subtypeAuth {
+            isAuthenticated = true
+            isAuthenticating = false
+            authStatus = "Xác thực Xiaomi thành công. Đang đọc pin…"
+            sendCommand(MiAuth.batteryCommand(), encrypted: true)
+            return
+        }
+
+        if type == 2 && subtype == 1, let level = MiAuth.batteryLevel(command) {
+            batteryLevel = Int(level)
+            authStatus = "Đã xác thực và đọc được pin vòng: \(level)%."
+        }
     }
 }
 
@@ -123,6 +387,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             activePeripheral = nil
             connectedName = nil
         }
+        resetProtocol()
         connectionNote = error.map { "Đã ngắt kết nối: \($0.localizedDescription)" } ?? "Thiết bị đã ngắt kết nối."
         channelNote = "Kết nối đã đóng."
     }
@@ -138,7 +403,6 @@ extension BluetoothCentral: CBPeripheralDelegate {
             channelNote = "Không tìm thấy dịch vụ Xiaomi FE95."
             return
         }
-        channelNote = "Đã thấy FE95. Đang kiểm tra RX 005E và TX 005F…"
         peripheral.discoverCharacteristics([Self.rxUUID, Self.txUUID], for: service)
     }
 
@@ -148,15 +412,60 @@ extension BluetoothCentral: CBPeripheralDelegate {
             return
         }
         let characteristics = service.characteristics ?? []
-        let rx = characteristics.first(where: { $0.uuid == Self.rxUUID })
-        let tx = characteristics.first(where: { $0.uuid == Self.txUUID })
-        let rxReady = rx.map { $0.properties.contains(.notify) || $0.properties.contains(.indicate) } ?? false
-        let txReady = tx.map { $0.properties.contains(.write) || $0.properties.contains(.writeWithoutResponse) } ?? false
-
-        if rxReady && txReady {
-            channelNote = "Tìm thấy kênh BLE V2: RX 005E và TX 005F. Đây mới là xác nhận GATT, chưa xác thực Xiaomi."
-        } else {
-            channelNote = "FE95 có mặt nhưng chưa đủ RX 005E (notify) và TX 005F (write). Cần kiểm tra kênh khác/firmware."
+        rxCharacteristic = characteristics.first(where: { $0.uuid == Self.rxUUID })
+        txCharacteristic = characteristics.first(where: { $0.uuid == Self.txUUID })
+        guard let rx = rxCharacteristic, let tx = txCharacteristic else {
+            channelNote = "FE95 có mặt nhưng thiếu RX 005E hoặc TX 005F."
+            return
         }
+        let rxReady = rx.properties.contains(.notify) || rx.properties.contains(.indicate)
+        if tx.properties.contains(.writeWithoutResponse) {
+            txWriteType = .withoutResponse
+        } else if tx.properties.contains(.write) {
+            txWriteType = .withResponse
+        } else {
+            channelNote = "TX 005F không có quyền ghi."
+            return
+        }
+        guard rxReady else {
+            channelNote = "RX 005E không hỗ trợ notify/indicate."
+            return
+        }
+        channelNote = "Tìm thấy kênh BLE V2 FE95 / 005E / 005F. Đang bật nhận dữ liệu…"
+        peripheral.setNotifyValue(true, for: rx)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.rxUUID else { return }
+        if let error {
+            channelNote = "Không bật được RX notify: \(error.localizedDescription)"
+            return
+        }
+        guard characteristic.isNotifying else { return }
+        channelNote = "RX notify đã bật. Đang khởi tạo phiên Xiaomi V2…"
+        startSession()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        if let error {
+            connectionNote = "Nhận dữ liệu BLE lỗi: \(error.localizedDescription)"
+            return
+        }
+        guard characteristic.uuid == Self.rxUUID, let value = characteristic.value else { return }
+        receive(value)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.txUUID, txWriteType == .withResponse else { return }
+        awaitingWriteResponse = false
+        if let error {
+            connectionNote = "Ghi BLE lỗi: \(error.localizedDescription)"
+        } else {
+            pumpWrites()
+        }
+    }
+
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        pumpWrites()
     }
 }

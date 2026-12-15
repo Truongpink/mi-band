@@ -6,7 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            NavigationScreen(viewModel: navigation)
+            NavigationScreen(viewModel: navigation, bluetooth: bluetooth)
                 .tabItem { Label("Dẫn đường", systemImage: "map") }
             DeviceScreen(bluetooth: bluetooth)
                 .tabItem { Label("Thiết bị", systemImage: "applewatch") }
@@ -28,13 +28,14 @@ private struct SettingsScreen: View {
                 }
                 Section("Trạng thái phát triển") {
                     Label("Bản đồ và tính tuyến đường: nền tảng ban đầu", systemImage: "map")
-                    Label("Phát hiện BLE: nền tảng ban đầu", systemImage: "dot.radiowaves.left.and.right")
-                    Label("Xác thực Xiaomi: chưa triển khai", systemImage: "lock")
-                    Label("Gửi chỉ dẫn lên vòng: chưa kiểm thử", systemImage: "arrow.up.circle")
+                    Label("BLE V2 FE95: đang tích hợp xác thực", systemImage: "dot.radiowaves.left.and.right")
+                    Label("Xác thực Xiaomi và pin: cần kiểm thử trên vòng", systemImage: "lock")
+                    Label("Gửi chỉ dẫn: thử nghiệm qua notification", systemImage: "arrow.up.circle")
+                    Label("RPK điều hướng thường trực: chưa triển khai", systemImage: "app")
                 }
                 Section("Lưu ý iOS") {
                     Text("iOS không cho ứng dụng đọc nội dung thông báo Google Maps hoặc ứng dụng khác. Ứng dụng dùng bản đồ và tuyến đường riêng.")
-                    Text("Kết nối Bluetooth ở đây chưa đồng nghĩa đã xác thực giao thức Xiaomi hoặc gửi được nội dung lên vòng.")
+                    Text("Chạy nền, xác thực BLE và hiển thị trên vòng phải được kiểm thử trên thiết bị thật.")
                 }
             }
             .navigationTitle("Cài đặt")

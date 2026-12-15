@@ -39,10 +39,27 @@ struct DeviceScreen: View {
                         }
                     }
                 }
+                Section("Xác thực Xiaomi") {
+                    SecureField("Auth key 32 ký tự hex", text: $bluetooth.authKeyInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Lưu khóa và xác thực") {
+                        bluetooth.saveAuthKeyAndAuthenticate()
+                    }
+                    Text(bluetooth.authStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let battery = bluetooth.batteryLevel {
+                        LabeledContent("Pin vòng", value: "\(battery)%")
+                    }
+                    Text("Khóa 16 byte được lưu trong iPhone Keychain theo UUID của thiết bị. Không gửi khóa lên GitHub hoặc chia sẻ qua tin nhắn.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Trạng thái kết nối") {
                     Text(bluetooth.connectionNote)
                     Text(bluetooth.channelNote)
-                    Text("Có FE95 và 005E/005F chỉ xác nhận được kênh GATT V2. Ứng dụng vẫn cần xác thực bằng auth key, hoàn tất mã hóa và kiểm thử lệnh trước khi gửi chỉ dẫn.")
+                    Text("Xác thực và đọc pin mới là bước kiểm tra giao thức ban đầu. Chức năng cài RPK và màn hình điều hướng thường trực của BandNav chưa được triển khai.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
