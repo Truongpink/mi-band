@@ -30,6 +30,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private static let rxUUID = CBUUID(string: "005E")
     private static let txUUID = CBUUID(string: "005F")
     private static let keychainService = "com.truongpink.mi-band.auth"
+    private static let preferredPeripheralKey = "com.truongpink.mi-band.preferred-peripheral"
 
     private var central: CBCentralManager!
     private var activePeripheral: CBPeripheral?
@@ -45,10 +46,16 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private var sessionKeys: MiAuth.SessionKeys?
     private var sessionReady = false
     private var isAuthenticating = false
+    private var pendingNavigation: (title: String, body: String)?
+    private var isNavigationConnectionRequested = false
 
     override init() {
         super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
+        central = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionRestoreIdentifierKey: "com.truongpink.MiBand.central"]
+        )
     }
 
     func startScan() {
@@ -72,6 +79,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     func connect(_ candidate: DeviceCandidate) {
         stopScan()
         resetProtocol()
+        UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
         activePeripheral = candidate.peripheral
         connectedName = nil
         loadSavedAuthKey()
@@ -89,6 +97,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     /// This never asks iOS to disconnect a peripheral owned by another app.
     func disconnectAfterNavigation() {
         stopScan()
+        pendingNavigation = nil
+        isNavigationConnectionRequested = false
         guard let peripheral = activePeripheral else { return }
         connectionNote = "Đang đóng phiên BLE của MiBand sau dẫn đường…"
         central.cancelPeripheralConnection(peripheral)
@@ -144,23 +154,78 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if sessionReady { startAuthentication() }
     }
 
+    /// Queue the latest turn instruction and connect only to the band selected previously by the user.
     func sendNavigationNotification(title: String, body: String) {
+        pendingNavigation = (title, body)
+        if isAuthenticated, sessionReady, activePeripheral?.state == .connected {
+            flushPendingNavigation()
+        } else {
+            connectForPendingNavigation()
+        }
+    }
+
+    private func connectForPendingNavigation() {
+        guard pendingNavigation != nil else { return }
+        guard central.state == .poweredOn else {
+            authStatus = "Bluetooth chưa sẵn sàng. Chỉ dẫn đang chờ kết nối."
+            return
+        }
+        if isAuthenticated, sessionReady, activePeripheral?.state == .connected {
+            flushPendingNavigation()
+            return
+        }
+        if let peripheral = activePeripheral {
+            if peripheral.state == .connected {
+                if rxCharacteristic == nil {
+                    peripheral.delegate = self
+                    peripheral.discoverServices([Self.xiaomiService])
+                } else if sessionReady, authKey != nil {
+                    startAuthentication()
+                }
+                return
+            }
+            if peripheral.state == .connecting { return }
+            isNavigationConnectionRequested = true
+            connectionNote = "Đang kết nối lại vòng đã chọn để gửi chỉ dẫn…"
+            central.connect(peripheral, options: nil)
+            return
+        }
+        guard let savedID = UserDefaults.standard.string(forKey: Self.preferredPeripheralKey),
+              let identifier = UUID(uuidString: savedID) else {
+            authStatus = "Hãy kết nối và xác thực Mi Band 9 một lần trong tab Thiết bị để bật tự kết nối."
+            return
+        }
+        guard let peripheral = central.retrievePeripherals(withIdentifiers: [identifier]).first else {
+            authStatus = "iOS chưa tìm thấy vòng đã lưu. Mở tab Thiết bị, quét và kết nối lại vòng."
+            return
+        }
+        activePeripheral = peripheral
+        peripheral.delegate = self
+        loadSavedAuthKey()
+        isNavigationConnectionRequested = true
+        connectionNote = "Đang mở phiên BLE riêng để gửi chỉ dẫn…"
+        if peripheral.state == .connected {
+            peripheral.discoverServices([Self.xiaomiService])
+        } else {
+            central.connect(peripheral, options: nil)
+        }
+    }
+
+    private func flushPendingNavigation() {
         guard isAuthenticated,
               sessionReady,
               activePeripheral?.state == .connected,
-              txCharacteristic != nil else {
-            authStatus = "Chưa có phiên BLE Xiaomi đã xác thực để gửi chỉ dẫn."
-            return
-        }
+              txCharacteristic != nil,
+              let pending = pendingNavigation else { return }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd'T'HHmmss"
         var n3 = PBWriter()
         n3.string(1, "com.truongpink.MiBand")
         n3.string(2, "Mi Band Navigator")
-        n3.string(3, title)
+        n3.string(3, pending.title)
         n3.string(4, "")
-        n3.string(5, body)
+        n3.string(5, pending.body)
         n3.string(6, formatter.string(from: Date()))
         n3.varint(7, UInt64(UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970))))
         var n2 = PBWriter()
@@ -171,8 +236,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
         command.varint(1, 7)
         command.varint(2, 0)
         command.message(9, notification)
+        pendingNavigation = nil
         sendCommand(command.data, encrypted: true)
-        authStatus = "Đã gửi yêu cầu thông báo chỉ dẫn lên vòng. Cần xác nhận hiển thị thực tế."
+        authStatus = "Đã gửi yêu cầu chỉ dẫn lên vòng. Cần xác nhận hiển thị thực tế."
     }
 
     private func addCandidate(_ peripheral: CBPeripheral, rssi: Int?, advertisedName: String?) {
@@ -372,6 +438,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             isAuthenticating = false
             authStatus = "Xác thực Xiaomi thành công. Đang đọc pin…"
             sendCommand(MiAuth.batteryCommand(), encrypted: true)
+            flushPendingNavigation()
             return
         }
 
@@ -385,13 +452,27 @@ final class BluetoothCentral: NSObject, ObservableObject {
 extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
-        case .poweredOn: stateText = "Bluetooth đã bật. Có thể tìm thiết bị."
+        case .poweredOn:
+            stateText = "Bluetooth đã bật. Có thể tìm thiết bị."
+            if pendingNavigation != nil { connectForPendingNavigation() }
         case .poweredOff: stateText = "Bluetooth đang tắt."
         case .unauthorized: stateText = "Ứng dụng chưa được cấp quyền Bluetooth."
         case .unsupported: stateText = "Thiết bị này không hỗ trợ Bluetooth LE."
         case .resetting: stateText = "Bluetooth đang đặt lại."
         case .unknown: fallthrough
         @unknown default: stateText = "Trạng thái Bluetooth chưa xác định."
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+              let peripheral = peripherals.first else { return }
+        activePeripheral = peripheral
+        peripheral.delegate = self
+        connectedName = peripheral.name
+        loadSavedAuthKey()
+        if peripheral.state == .connected {
+            peripheral.discoverServices([Self.xiaomiService])
         }
     }
 
@@ -402,6 +483,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         activePeripheral = peripheral
+        isNavigationConnectionRequested = false
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
         connectionNote = "Đã kết nối BLE riêng của MiBand. Đang đọc dịch vụ FE95…"
@@ -413,6 +495,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             activePeripheral = nil
             connectedName = nil
         }
+        isNavigationConnectionRequested = false
         connectionNote = "Không kết nối được: \(error?.localizedDescription ?? "lỗi không xác định")."
         channelNote = "Chưa đọc được GATT."
         resetProtocol()
@@ -424,6 +507,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             connectedName = nil
         }
         resetProtocol()
+        isNavigationConnectionRequested = false
         connectionNote = error.map { "Đã ngắt kết nối: \($0.localizedDescription)" } ?? "Thiết bị đã ngắt kết nối."
         channelNote = "Kết nối đã đóng."
     }
