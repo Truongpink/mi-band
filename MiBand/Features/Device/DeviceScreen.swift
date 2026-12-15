@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct DeviceScreen: View {
     @ObservedObject var bluetooth: BluetoothCentral
