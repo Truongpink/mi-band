@@ -94,8 +94,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
-    /// Close only the BLE connection owned by this app after navigation ends.
-    /// This never asks iOS to disconnect a peripheral owned by another app.
+    /// Cancel this app's local CoreBluetooth connection after navigation ends.
+    /// iOS keeps the underlying system link when another app still uses the peripheral.
     func disconnectAfterNavigation() {
         stopScan()
         pendingNavigation = nil
