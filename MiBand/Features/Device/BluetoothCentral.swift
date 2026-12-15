@@ -88,6 +88,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
+    func reportKeyImportError(_ message: String) {
+        keyImportStatus = message
+    }
+
     func importMiFitnessFolder(from url: URL) {
         do {
             importedKeys = try KeyLoader.load(from: url)
@@ -217,6 +221,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     private func resetProtocol() {
+        authKey = nil
+        authKeyInput = ""
+        authStatus = "Chưa xác thực Xiaomi."
         rxCharacteristic = nil
         txCharacteristic = nil
         writeQueue.removeAll()

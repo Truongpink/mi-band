@@ -5,7 +5,6 @@
  * Keys are parsed locally and must remain on the user's iPhone.
  */
 import Foundation
-import Security
 import SQLite3
 
 /// One device entry from Mi Fitness's VirtualDevice_registerList.
@@ -179,3 +178,45 @@ enum KeyLoader {
                 if let names = object["NS.keys"] as? [Any], let values = object["NS.objects"] as? [Any] {
                     var dict: [String: Any] = [:]
                     for (name, value) in zip(names, values) {
+                        if let name = text(name) { dict[name] = value }
+                    }
+                    dictionaries.append(dict)
+                } else {
+                    dictionaries.append(object)
+                }
+            }
+        } else {
+            func walk(_ node: Any) {
+                if let dict = node as? [String: Any] {
+                    dictionaries.append(dict)
+                    dict.values.forEach(walk)
+                } else if let list = node as? [Any] {
+                    list.forEach(walk)
+                }
+            }
+            walk(root)
+        }
+
+        var keys: [BandKey] = []
+        for dict in dictionaries {
+            guard let field = dict.keys.first(where: { $0.lowercased().replacingOccurrences(of: "_", with: "") == "encryptkey" }),
+                  var hex = text(dict[field])?.lowercased() else { continue }
+            if hex.hasPrefix("0x") { hex.removeFirst(2) }
+            guard hex.count == 32, hex.allSatisfy(\.isHexDigit) else { continue }
+            let key = BandKey(name: text(dict["name"]) ?? text(dict["deviceName"]) ?? "(isimsiz)",
+                              mac: text(dict["mac"]) ?? text(dict["randomMac"]) ?? text(dict["bleMac"]),
+                              hex: hex)
+            if !keys.contains(key) { keys.append(key) }
+        }
+        return keys
+    }
+
+    /// NSKeyedArchiver references are CFKeyedArchiverUID values, which Swift only exposes
+    /// through their description: "<CFKeyedArchiverUID 0x…>{value = 12}".
+    private static func uidIndex(_ value: Any) -> Int? {
+        let text = String(describing: value)
+        guard text.contains("CFKeyedArchiverUID"),
+              let range = text.range(of: #"value = (\d+)"#, options: .regularExpression) else { return nil }
+        return Int(text[range].dropFirst("value = ".count))
+    }
+}
