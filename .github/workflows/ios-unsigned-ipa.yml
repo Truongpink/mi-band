@@ -3,8 +3,13 @@ name: Build TrollStore IPA
 on:
   workflow_dispatch:
 
+# Serialize release numbering so concurrent runs cannot reuse a MiBand tag.
+concurrency:
+  group: miband-ipa-release
+  cancel-in-progress: false
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,21 +55,47 @@ jobs:
           /usr/bin/unzip -t "$RUNNER_TEMP/miband.ipa"
           /usr/bin/unzip -l "$RUNNER_TEMP/miband.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
-      - name: Prepare versioned IPA
+      - name: Publish direct IPA to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          IPA_NAME="miband${GITHUB_RUN_NUMBER}.ipa"
-          cp "$RUNNER_TEMP/miband.ipa" "$RUNNER_TEMP/$IPA_NAME"
-          test -s "$RUNNER_TEMP/$IPA_NAME"
-          echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
-          echo "Prepared $IPA_NAME"
 
-      - name: Upload IPA to GitHub Actions Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: miband${{ github.run_number }}.ipa
-          path: ${{ runner.temp }}/miband${{ github.run_number }}.ipa
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
+          # Allocate the next version from existing MiBand releases.
+          LATEST=$(gh release list --limit 1000 --json tagName --jq '
+            [.[].tagName
+              | select(test("^miband-[0-9]+$"))
+              | sub("^miband-"; "")
+              | tonumber
+            ] | max // 0
+          ')
+          NEXT=$((LATEST + 1))
+          TAG="miband-$NEXT"
+          IPA_NAME="miband$NEXT.ipa"
+          IPA_PATH="$RUNNER_TEMP/$IPA_NAME"
+
+          cp "$RUNNER_TEMP/miband.ipa" "$IPA_PATH"
+          test -s "$IPA_PATH"
+
+          # Publish the .ipa itself as the release asset (not an Actions artifact).
+          gh release create "$TAG" "$IPA_PATH" \
+            --title "MiBand $NEXT" \
+            --notes "TrollStore IPA build $NEXT. Install with TrollStore."
+
+          DOWNLOAD_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$IPA_NAME"
+          RELEASE_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+
+          {
+            echo "## MiBand IPA ready"
+            echo ""
+            echo "**File:** `$IPA_NAME`"
+            echo ""
+            echo "[Download IPA directly]($DOWNLOAD_URL)"
+            echo ""
+            echo "[Open release page]($RELEASE_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Published $TAG as $IPA_NAME"
+          echo "Direct IPA: $DOWNLOAD_URL"
