@@ -108,17 +108,17 @@ struct DeviceScreen: View {
             }
             .navigationTitle("Thiết bị")
         }
-        .fileImporter(
-            isPresented: $showKeyFolderPicker,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
-            case .failure(let error):
-                bluetooth.reportKeyImportError("Không đọc được thư mục Mi Fitness: \(error.localizedDescription)")
-            }
+        .sheet(isPresented: $showKeyFolderPicker) {
+            MiFitnessFolderDocumentPicker(
+                isPresented: $showKeyFolderPicker,
+                onPick: { url in
+                    bluetooth.importMiFitnessFolder(from: url)
+                },
+                onCancel: {
+                    bluetooth.reportKeyImportError("Anh chưa chọn thư mục Mi Fitness.")
+                }
+            )
+            .ignoresSafeArea()
         }
         .sheet(isPresented: $showManifestFilePicker) {
             ManifestFileDocumentPicker(
@@ -143,7 +143,52 @@ struct DeviceScreen: View {
     }
 }
 
-/// Uses the native Files picker in multi-select mode to expose the selection checkmarks.
+/// Opens a folder directly in Files and returns its security-scoped URL.
+private struct MiFitnessFolderDocumentPicker: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.folder],
+            asCopy: false
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let parent: MiFitnessFolderDocumentPicker
+
+        init(_ parent: MiFitnessFolderDocumentPicker) {
+            self.parent = parent
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            parent.isPresented = false
+            guard urls.count == 1, let url = urls.first else {
+                parent.onCancel()
+                return
+            }
+            parent.onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.isPresented = false
+            parent.onCancel()
+        }
+    }
+}
+
+/// Uses the native Files picker in multi-select mode to expose selection checkmarks.
 /// The app accepts exactly one manifest and reads it in place to preserve adjacent data files.
 private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
@@ -156,7 +201,7 @@ private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.data],
+            forOpeningContentTypes: [.item],
             asCopy: false
         )
         picker.delegate = context.coordinator
