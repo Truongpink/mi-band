@@ -19,17 +19,21 @@ iOS không cung cấp Notification Listener để đọc nội dung thông báo 
 - `MiBand/Features/Navigation`: tìm kiếm, định tuyến và hiển thị các bước rẽ.
 - `MiBand/Features/Device`: phát hiện thiết bị, GATT và kết nối BLE.
 - `MiBand/Models`: mô hình dữ liệu chỉ dẫn.
-- `.github/workflows/ios-ipa.yml`: build IPA thủ công trên macOS runner.
+- `.github/workflows/ios-ipa.yml`: build IPA đã ký (cần Apple signing secrets).
+- `.github/workflows/ios-unsigned-ipa.yml`: build IPA chưa ký để kiểm tra biên dịch/sideload.
 
 ## Build IPA
-Workflow chỉ chạy khi quản trị viên chủ động chọn **Actions → Build iOS IPA → Run workflow**. Cần cấu hình repository secrets:
-- `IOS_CERTIFICATE_BASE64`: chứng chỉ Apple dạng P12 đã mã hóa Base64.
-- `IOS_CERTIFICATE_PASSWORD`: mật khẩu P12.
-- `IOS_PROVISIONING_PROFILE_BASE64`: provisioning profile dạng Base64.
-- `IOS_TEAM_ID`: Apple Developer Team ID.
-- `IOS_BUNDLE_ID`: Bundle ID khớp profile (mặc định `com.truongpink.MiBand`).
+Cả hai workflow chỉ chạy khi quản trị viên chủ động chọn **Actions → workflow → Run workflow**.
 
-Cài IPA trực tiếp cần profile phù hợp; Ad Hoc yêu cầu UDID iPhone đã đăng ký. Chưa có chứng chỉ/profile thì không thể tạo IPA đã ký để cài. Không commit certificate, profile, auth key hoặc bí mật vào repository.
+- **Build Unsigned iOS IPA:** không cần Apple certificate; tạo IPA chưa ký. IPA này không cài trực tiếp bằng cách chạm vào file, cần SideStore/AltStore hoặc công cụ ký tương thích. GitHub lưu artifact trong gói tải xuống; bên trong có file `.ipa`.
+- **Build iOS IPA:** tạo IPA đã ký, cần repository secrets:
+  - `IOS_CERTIFICATE_BASE64`: chứng chỉ Apple dạng P12 đã mã hóa Base64.
+  - `IOS_CERTIFICATE_PASSWORD`: mật khẩu P12.
+  - `IOS_PROVISIONING_PROFILE_BASE64`: provisioning profile dạng Base64.
+  - `IOS_TEAM_ID`: Apple Developer Team ID.
+  - `IOS_BUNDLE_ID`: Bundle ID khớp profile (mặc định `com.truongpink.MiBand`).
+
+Cài IPA trực tiếp cần profile phù hợp; Ad Hoc yêu cầu UDID iPhone đã đăng ký. Không commit certificate, profile, auth key hoặc bí mật vào repository.
 
 ## Nguồn tham khảo và quyền sử dụng
 Repo Android nguồn công khai README, trang giới thiệu, ảnh minh họa và bản vá Gadgetbridge; APK Android không phải mã nguồn có thể chuyển đổi trực tiếp. README nguồn nêu Navigator hiện hành là phần mềm miễn phí, không được bán lại. Repo này là triển khai iOS độc lập, không sao chép APK, mã độc quyền hoặc tài sản hình ảnh nguồn.
