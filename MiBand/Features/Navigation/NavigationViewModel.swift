@@ -14,13 +14,25 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var isSearching = false
     @Published private(set) var isCalculatingRoute = false
+    @Published private(set) var isNavigating = false
+    @Published private(set) var currentInstruction = ""
+    @Published private(set) var distanceToNextTurn: CLLocationDistance = 0
+    @Published private(set) var navigationUpdateID = 0
+    @Published private(set) var navigationFinishedID = 0
 
     private let locationManager = CLLocationManager()
+    private var currentStepIndex = 0
+    private var lastSentDistanceBucket: Int?
+
+    private var navigableSteps: [MKRouteStep] {
+        route?.steps.filter { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+    }
 
     override init() {
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.distanceFilter = 5
     }
 
     func requestLocationAccess() {
@@ -74,7 +86,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
         do {
             let response = try await MKDirections(request: request).calculate()
             route = response.routes.first
-            statusMessage = route == nil ? "Không tìm thấy tuyến đường phù hợp." : "Đã tính tuyến đường. Chỉ dẫn hiện hiển thị trong ứng dụng."
+            guard route != nil else {
+                statusMessage = "Không tìm thấy tuyến đường phù hợp."
+                return
+            }
+            startNavigation()
         } catch {
             errorMessage = "Tính tuyến đường thất bại: \(error.localizedDescription)"
         }
@@ -84,11 +100,78 @@ final class NavigationViewModel: NSObject, ObservableObject {
         locationManager.startUpdatingLocation()
     }
 
+    private func startNavigation() {
+        currentStepIndex = 0
+        lastSentDistanceBucket = nil
+        currentInstruction = ""
+        isNavigating = true
+        statusMessage = "Đang theo dõi hành trình. Chỉ dẫn sẽ tự cập nhật khi đến gần điểm rẽ."
+        locationManager.startUpdatingLocation()
+        if let currentLocation { updateNavigation(at: currentLocation, forceSend: true) }
+    }
+
     func clearRoute() {
+        locationManager.stopUpdatingLocation()
+        isNavigating = false
         route = nil
         selectedDestination = nil
         searchResults = []
+        currentInstruction = ""
+        distanceToNextTurn = 0
+        lastSentDistanceBucket = nil
+        navigationFinishedID += 1
         statusMessage = "Đã xóa hành trình."
+    }
+
+    private func updateNavigation(at location: CLLocation, forceSend: Bool = false) {
+        guard isNavigating, let destination = selectedDestination else { return }
+        let destinationDistance = location.distance(from: CLLocation(
+            latitude: destination.placemark.coordinate.latitude,
+            longitude: destination.placemark.coordinate.longitude
+        ))
+        if destinationDistance <= 30 {
+            isNavigating = false
+            locationManager.stopUpdatingLocation()
+            statusMessage = "Đã đến điểm đến."
+            currentInstruction = "Đã đến \(destination.name ?? "điểm đến")."
+            navigationFinishedID += 1
+            return
+        }
+
+        let steps = navigableSteps
+        guard !steps.isEmpty else {
+            statusMessage = "Tuyến đường không có dữ liệu chỉ dẫn rẽ."
+            return
+        }
+
+        var advanced = false
+        while currentStepIndex < steps.count - 1,
+              let end = endpoint(of: steps[currentStepIndex]),
+              location.distance(from: end) <= 25 {
+            currentStepIndex += 1
+            advanced = true
+        }
+
+        guard let step = steps[safe: currentStepIndex],
+              let end = endpoint(of: step) else { return }
+        let distance = location.distance(from: end)
+        distanceToNextTurn = distance
+        let bucket = Int(distance / 25)
+        guard forceSend || advanced || bucket != lastSentDistanceBucket else { return }
+
+        lastSentDistanceBucket = bucket
+        let distanceText = Measurement(value: distance, unit: UnitLength.meters)
+            .formatted(.measurement(width: .abbreviated, usage: .road))
+        currentInstruction = "\(step.instructions) · còn \(distanceText)"
+        statusMessage = "Đang dẫn đường · bước \(currentStepIndex + 1)/\(steps.count)"
+        navigationUpdateID += 1
+    }
+
+    private func endpoint(of step: MKRouteStep) -> CLLocation? {
+        let line = step.polyline
+        guard line.pointCount > 0 else { return nil }
+        let coordinate = line.points()[line.pointCount - 1].coordinate
+        return CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
 }
 
@@ -108,12 +191,25 @@ extension NavigationViewModel: CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else { return }
+        guard let location = locations.last,
+              location.horizontalAccuracy >= 0,
+              location.horizontalAccuracy <= 50,
+              abs(location.timestamp.timeIntervalSinceNow) <= 15 else { return }
         currentLocation = location
-        if route == nil { statusMessage = "Đã xác định vị trí. Có thể tìm và tính tuyến đường." }
+        if isNavigating {
+            updateNavigation(at: location)
+        } else if route == nil {
+            statusMessage = "Đã xác định vị trí. Có thể tìm và tính tuyến đường."
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         errorMessage = "Không lấy được vị trí: \(error.localizedDescription)"
+    }
+}
+
+private extension Collection {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
