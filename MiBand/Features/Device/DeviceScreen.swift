@@ -21,7 +21,7 @@ struct DeviceScreen: View {
                 }
                 Section("Thiết bị tìm thấy") {
                     if bluetooth.devices.isEmpty {
-                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth, để vòng gần iPhone và đóng Mi Fitness nếu nó đang giữ kết nối.")
+                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth và để vòng gần iPhone. MiBand dùng phiên BLE riêng; khả năng kết nối đồng thời với Mi Fitness phụ thuộc firmware của vòng.")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(bluetooth.devices) { device in
