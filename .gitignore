@@ -1,0 +1,17 @@
+# Xcode
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.xcarchive
+
+# Signing material
+*.p12
+*.mobileprovision
+*.cer
+*.p8
