@@ -123,15 +123,27 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> FolderPickerHostController {
         let controller = FolderPickerHostController()
-        controller.onPick = onPick
-        controller.onCancel = onCancel
+        controller.onPick = { url in
+            self.isPresented = false
+            self.onPick(url)
+        }
+        controller.onCancel = {
+            self.isPresented = false
+            self.onCancel()
+        }
         controller.isPickerRequested = isPresented
         return controller
     }
 
     func updateUIViewController(_ controller: FolderPickerHostController, context: Context) {
-        controller.onPick = onPick
-        controller.onCancel = onCancel
+        controller.onPick = { url in
+            self.isPresented = false
+            self.onPick(url)
+        }
+        controller.onCancel = {
+            self.isPresented = false
+            self.onCancel()
+        }
         controller.isPickerRequested = isPresented
     }
 }
