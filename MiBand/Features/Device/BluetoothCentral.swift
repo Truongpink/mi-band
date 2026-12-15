@@ -165,7 +165,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     private func connectForPendingNavigation() {
-        guard pendingNavigation != nil else { return }
+        guard pendingNavigation != nil, !isNavigationConnectionRequested else { return }
         guard central.state == .poweredOn else {
             authStatus = "Bluetooth chưa sẵn sàng. Chỉ dẫn đang chờ kết nối."
             return
@@ -176,6 +176,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
         if let peripheral = activePeripheral {
             if peripheral.state == .connected {
+                isNavigationConnectionRequested = true
                 if rxCharacteristic == nil {
                     peripheral.delegate = self
                     peripheral.discoverServices([Self.xiaomiService])
@@ -184,7 +185,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 }
                 return
             }
-            if peripheral.state == .connecting { return }
+            if peripheral.state == .connecting {
+                isNavigationConnectionRequested = true
+                return
+            }
             isNavigationConnectionRequested = true
             connectionNote = "Đang kết nối lại vòng đã chọn để gửi chỉ dẫn…"
             central.connect(peripheral, options: nil)
@@ -437,6 +441,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             isAuthenticated = true
             isAuthenticating = false
             authStatus = "Xác thực Xiaomi thành công. Đang đọc pin…"
+            isNavigationConnectionRequested = false
             sendCommand(MiAuth.batteryCommand(), encrypted: true)
             flushPendingNavigation()
             return
@@ -483,7 +488,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         activePeripheral = peripheral
-        isNavigationConnectionRequested = false
+        if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
         connectionNote = "Đã kết nối BLE riêng của MiBand. Đang đọc dịch vụ FE95…"
