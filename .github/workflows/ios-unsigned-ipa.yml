@@ -18,6 +18,49 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Prepare release identity
+        id: release_meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          LATEST=$(gh release list --limit 1000 --json tagName --jq '
+            [.[].tagName
+              | select(test("^miband-[0-9]+$"))
+              | sub("^miband-"; "")
+              | tonumber
+            ] | max // 0
+          ')
+          NEXT=$((LATEST + 1))
+
+          # Avoid reusing an existing release or a tag left by a partially
+          # completed earlier run.
+          while true; do
+            TAG="miband-$NEXT"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              NEXT=$((NEXT + 1))
+              continue
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              NEXT=$((NEXT + 1))
+              continue
+            fi
+            break
+          done
+
+          IPA_NAME="miband$NEXT.ipa"
+          {
+            echo "tag=$TAG"
+            echo "version=$NEXT"
+            echo "ipa_name=$IPA_NAME"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Release tag: $TAG"
+          echo "IPA filename: $IPA_NAME"
+
       - name: Show Xcode version
         run: xcodebuild -version
 
@@ -55,34 +98,44 @@ jobs:
           /usr/bin/unzip -t "$RUNNER_TEMP/miband.ipa"
           /usr/bin/unzip -l "$RUNNER_TEMP/miband.ipa" | grep -q 'Payload/MiBand.app/Info.plist'
 
-      - name: Publish direct IPA to GitHub Releases
+      - name: Name versioned IPA
+        id: package
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          IPA_NAME: ${{ steps.release_meta.outputs.ipa_name }}
         shell: bash
         run: |
           set -euo pipefail
-
-          # Allocate the next version from existing MiBand releases.
-          LATEST=$(gh release list --limit 1000 --json tagName --jq '
-            [.[].tagName
-              | select(test("^miband-[0-9]+$"))
-              | sub("^miband-"; "")
-              | tonumber
-            ] | max // 0
-          ')
-          NEXT=$((LATEST + 1))
-          TAG="miband-$NEXT"
-          IPA_NAME="miband$NEXT.ipa"
           IPA_PATH="$RUNNER_TEMP/$IPA_NAME"
-
           cp "$RUNNER_TEMP/miband.ipa" "$IPA_PATH"
           test -s "$IPA_PATH"
+          /usr/bin/unzip -t "$IPA_PATH"
+          echo "ipa_path=$IPA_PATH" >> "$GITHUB_OUTPUT"
+          echo "Packaged $IPA_NAME"
 
-          # Publish the .ipa itself as the release asset (not an Actions artifact).
+      - name: Upload IPA to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.release_meta.outputs.ipa_name }}
+          path: ${{ steps.package.outputs.ipa_path }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the same IPA to GitHub Releases
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          IPA_PATH: ${{ steps.package.outputs.ipa_path }}
+          IPA_NAME: ${{ steps.release_meta.outputs.ipa_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$IPA_PATH"
+
           gh release create "$TAG" "$IPA_PATH" \
-            --title "MiBand $NEXT" \
-            --notes "TrollStore IPA build $NEXT. Install with TrollStore."
+            --title "MiBand ${{ steps.release_meta.outputs.version }}" \
+            --notes "TrollStore IPA build ${{ steps.release_meta.outputs.version }}. Install with TrollStore."
 
           DOWNLOAD_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$IPA_NAME"
           RELEASE_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
@@ -95,6 +148,8 @@ jobs:
             echo "[Download IPA directly]($DOWNLOAD_URL)"
             echo ""
             echo "[Open release page]($RELEASE_URL)"
+            echo ""
+            echo "The same IPA was also uploaded to GitHub Actions Artifacts."
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "Published $TAG as $IPA_NAME"
