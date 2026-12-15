@@ -27,10 +27,10 @@ private struct SettingsScreen: View {
                     LabeledContent("Phiên bản", value: "0.1.0 – nền tảng ban đầu")
                 }
                 Section("Trạng thái phát triển") {
-                    Label("MapKit và theo dõi tiến trình tuyến đường: đã tích hợp", systemImage: "map")
-                    Label("BLE V2 FE95 và tự kết nối cục bộ: đã tích hợp", systemImage: "dot.radiowaves.left.and.right")
-                    Label("Xác thực Xiaomi và Auth Key Keychain: đã tích hợp", systemImage: "lock")
-                    Label("Gửi chỉ dẫn theo mốc rẽ: đã tích hợp", systemImage: "arrow.up.circle")
+                    Label("MapKit, tiến trình tuyến đường và tự tính lại: đã tích hợp mã, chờ thử", systemImage: "map")
+                    Label("BLE V2 FE95 và tự kết nối cục bộ: đã tích hợp mã, chờ thử", systemImage: "dot.radiowaves.left.and.right")
+                    Label("Xác thực Xiaomi và Auth Key Keychain: đã tích hợp mã, chờ thử", systemImage: "lock")
+                    Label("Gửi chỉ dẫn theo mốc rẽ: đã tích hợp mã, chờ thử", systemImage: "arrow.up.circle")
                     Label("Vị trí nền và BLE nền: đã khai báo, cần kiểm thử iPhone", systemImage: "location")
                     Label("RPK điều hướng thường trực: chưa triển khai", systemImage: "app")
                 }
