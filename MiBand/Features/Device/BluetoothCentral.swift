@@ -213,9 +213,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
         guard bytes.count == 32 else { return nil }
         var output = Data()
         for index in stride(from: 0, to: bytes.count, by: 2) {
-            guard let high = UInt8(String(UnicodeScalar(bytes[index])), radix: 16),
-                  let low = UInt8(String(UnicodeScalar(bytes[index + 1])), radix: 16) else { return nil }
-            output.append((high << 4) | low)
+            let pair = String(decoding: bytes[index..<(index + 2)], as: UTF8.self)
+            guard let value = UInt8(pair, radix: 16) else { return nil }
+            output.append(value)
         }
         return output
     }

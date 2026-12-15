@@ -99,8 +99,7 @@ struct DeviceScreen: View {
             case .success(let urls):
                 if let url = urls.first { bluetooth.importMiFitnessFolder(from: url) }
             case .failure(let error):
-                // The importer error is visible without logging or exposing any key data.
-                _ = error
+                bluetooth.reportKeyImportError("Không đọc được file/thư mục: \(error.localizedDescription)")
             }
         }
     }
