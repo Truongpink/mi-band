@@ -79,6 +79,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     func connect(_ candidate: DeviceCandidate) {
         stopScan()
         resetProtocol()
+        isNavigationConnectionRequested = false
         UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
         activePeripheral = candidate.peripheral
         connectedName = nil
@@ -199,6 +200,17 @@ final class BluetoothCentral: NSObject, ObservableObject {
             authStatus = "Hãy kết nối và xác thực Mi Band 9 một lần trong tab Thiết bị để bật tự kết nối."
             return
         }
+        if let connected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
+            .first(where: { $0.identifier == identifier }) {
+            activePeripheral = connected
+            connected.delegate = self
+            loadSavedAuthKey()
+            isNavigationConnectionRequested = true
+            connectionNote = "Đang kết nối cục bộ tới vòng mà iOS đang duy trì kết nối…"
+            central.connect(connected, options: nil)
+            return
+        }
+
         guard let peripheral = central.retrievePeripherals(withIdentifiers: [identifier]).first else {
             authStatus = "iOS chưa tìm thấy vòng đã lưu. Mở tab Thiết bị, quét và kết nối lại vòng."
             return
@@ -460,10 +472,14 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         case .poweredOn:
             stateText = "Bluetooth đã bật. Có thể tìm thiết bị."
             if pendingNavigation != nil { connectForPendingNavigation() }
-        case .poweredOff: stateText = "Bluetooth đang tắt."
+        case .poweredOff:
+            stateText = "Bluetooth đang tắt."
+            isNavigationConnectionRequested = false
         case .unauthorized: stateText = "Ứng dụng chưa được cấp quyền Bluetooth."
         case .unsupported: stateText = "Thiết bị này không hỗ trợ Bluetooth LE."
-        case .resetting: stateText = "Bluetooth đang đặt lại."
+        case .resetting:
+            stateText = "Bluetooth đang đặt lại."
+            isNavigationConnectionRequested = false
         case .unknown: fallthrough
         @unknown default: stateText = "Trạng thái Bluetooth chưa xác định."
         }
