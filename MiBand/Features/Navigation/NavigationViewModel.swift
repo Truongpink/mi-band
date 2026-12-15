@@ -29,7 +29,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
     private var isRecalculatingRoute = false
 
     private var navigableSteps: [MKRouteStep] {
-        route?.steps.filter { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+        route?.steps.filter {
+            !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.polyline.pointCount > 0
+        } ?? []
     }
 
     override init() {
@@ -194,9 +196,17 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
 
         var advanced = false
-        while currentStepIndex < steps.count - 1,
-              let end = endpoint(of: steps[currentStepIndex]),
-              location.distance(from: end) <= 25 {
+        while currentStepIndex < steps.count - 1 {
+            guard let end = endpoint(of: steps[currentStepIndex]) else {
+                currentStepIndex += 1
+                advanced = true
+                continue
+            }
+            let endDistance = location.distance(from: end)
+            let currentLineDistance = distance(from: location, to: steps[currentStepIndex].polyline)
+            let nextLineDistance = distance(from: location, to: steps[currentStepIndex + 1].polyline)
+            let passedTurn = nextLineDistance <= 35 && nextLineDistance + 8 < currentLineDistance
+            guard endDistance <= 25 || passedTurn else { break }
             currentStepIndex += 1
             advanced = true
         }
