@@ -140,8 +140,8 @@ struct DeviceScreen: View {
     }
 }
 
-/// Uses the native Files document picker and opens the selected file in place.
-/// The URL is consumed immediately by KeyLoader while its security-scoped access is active.
+/// Uses the native Files picker in multi-select mode to expose the selection checkmarks.
+/// The app accepts exactly one manifest and reads it in place to preserve adjacent data files.
 private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
@@ -153,12 +153,12 @@ private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.item],
+            forOpeningContentTypes: [.data],
             asCopy: false
         )
         picker.delegate = context.coordinator
         picker.shouldShowFileExtensions = true
-        picker.allowsMultipleSelection = false
+        picker.allowsMultipleSelection = true
         return picker
     }
 
@@ -172,11 +172,11 @@ private struct ManifestFileDocumentPicker: UIViewControllerRepresentable {
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            guard let url = urls.first else {
-                parent.isPresented = false
+            parent.isPresented = false
+            guard urls.count == 1, let url = urls.first else {
+                parent.onCancel()
                 return
             }
-            parent.isPresented = false
             parent.onPick(url)
         }
 
