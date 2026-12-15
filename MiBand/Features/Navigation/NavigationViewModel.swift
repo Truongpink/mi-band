@@ -178,7 +178,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
 
         if !isRecalculatingRoute, let route {
-            if distance(from: location, to: route.polyline) > 65 {
+            let offRouteThreshold = max(80, location.horizontalAccuracy * 1.5)
+            if distance(from: location, to: route.polyline) > offRouteThreshold {
                 offRouteSamples += 1
                 if offRouteSamples >= 3 {
                     recalculateRoute(from: location)
@@ -205,8 +206,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
             let endDistance = location.distance(from: end)
             let currentLineDistance = distance(from: location, to: steps[currentStepIndex].polyline)
             let nextLineDistance = distance(from: location, to: steps[currentStepIndex + 1].polyline)
-            let passedTurn = nextLineDistance <= 35 && nextLineDistance + 8 < currentLineDistance
-            guard endDistance <= 25 || passedTurn else { break }
+            let transitionRadius = max(35, location.horizontalAccuracy)
+            let passedTurn = nextLineDistance <= transitionRadius && nextLineDistance + 10 < currentLineDistance
+            guard endDistance <= max(25, location.horizontalAccuracy * 0.7) || passedTurn else { break }
             currentStepIndex += 1
             advanced = true
         }
