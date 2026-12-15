@@ -18,6 +18,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published private(set) var currentInstruction = ""
     @Published private(set) var distanceToNextTurn: CLLocationDistance = 0
     @Published private(set) var navigationUpdateID = 0
+    @Published private(set) var navigationInstructionID = 0
     @Published private(set) var navigationFinishedID = 0
 
     private let locationManager = CLLocationManager()
@@ -42,7 +43,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         case .notDetermined:
             locationManager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse:
-            locationManager.requestAlwaysAuthorization()
+            locationManager.requestLocation()
         case .authorizedAlways:
             configureBackgroundLocationUpdates()
             locationManager.requestLocation()
@@ -57,6 +58,12 @@ final class NavigationViewModel: NSObject, ObservableObject {
         let hasAlwaysAccess = locationManager.authorizationStatus == .authorizedAlways
         locationManager.allowsBackgroundLocationUpdates = hasAlwaysAccess
         locationManager.showsBackgroundLocationIndicator = hasAlwaysAccess
+    }
+
+    private func stopNavigationLocationUpdates() {
+        locationManager.stopUpdatingLocation()
+        locationManager.allowsBackgroundLocationUpdates = false
+        locationManager.showsBackgroundLocationIndicator = false
     }
 
     func searchDestination() async {
@@ -134,7 +141,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
 
     func clearRoute() {
-        locationManager.stopUpdatingLocation()
+        stopNavigationLocationUpdates()
         isNavigating = false
         route = nil
         selectedDestination = nil
@@ -154,7 +161,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         ))
         if destinationDistance <= 30 {
             isNavigating = false
-            locationManager.stopUpdatingLocation()
+            stopNavigationLocationUpdates()
             statusMessage = "Đã đến điểm đến."
             currentInstruction = "Đã đến \(destination.name ?? "điểm đến")."
             navigationFinishedID += 1
@@ -188,6 +195,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
         currentInstruction = "\(step.instructions) · còn \(distanceText)"
         statusMessage = "Đang dẫn đường · bước \(currentStepIndex + 1)/\(steps.count)"
         navigationUpdateID += 1
+        if forceSend || advanced {
+            navigationInstructionID += 1
+        }
     }
 
     private func endpoint(of step: MKRouteStep) -> CLLocation? {
