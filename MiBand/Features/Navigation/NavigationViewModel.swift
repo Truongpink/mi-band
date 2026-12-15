@@ -24,6 +24,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
     private let locationManager = CLLocationManager()
     private var currentStepIndex = 0
     private var lastSentDistanceBucket: Int?
+    private var lastSentCueStage: Int?
+    private var offRouteSamples = 0
+    private var isRecalculatingRoute = false
 
     private var navigableSteps: [MKRouteStep] {
         route?.steps.filter { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
@@ -129,6 +132,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
     private func startNavigation() {
         currentStepIndex = 0
         lastSentDistanceBucket = nil
+        lastSentCueStage = nil
+        offRouteSamples = 0
         currentInstruction = ""
         isNavigating = true
         statusMessage = "Đang theo dõi hành trình. Chỉ dẫn sẽ tự cập nhật khi đến gần điểm rẽ."
@@ -149,6 +154,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
         currentInstruction = ""
         distanceToNextTurn = 0
         lastSentDistanceBucket = nil
+        lastSentCueStage = nil
+        offRouteSamples = 0
         navigationFinishedID += 1
         statusMessage = "Đã xóa hành trình."
     }
@@ -166,6 +173,18 @@ final class NavigationViewModel: NSObject, ObservableObject {
             currentInstruction = "Đã đến \(destination.name ?? "điểm đến")."
             navigationFinishedID += 1
             return
+        }
+
+        if !isRecalculatingRoute, let route {
+            if distance(from: location, to: route.polyline) > 65 {
+                offRouteSamples += 1
+                if offRouteSamples >= 3 {
+                    recalculateRoute(from: location)
+                    return
+                }
+            } else {
+                offRouteSamples = 0
+            }
         }
 
         let steps = navigableSteps
@@ -192,12 +211,88 @@ final class NavigationViewModel: NSObject, ObservableObject {
         lastSentDistanceBucket = bucket
         let distanceText = Measurement(value: distance, unit: UnitLength.meters)
             .formatted(.measurement(width: .abbreviated, usage: .road))
-        currentInstruction = "\(step.instructions) · còn \(distanceText)"
+        let nextStep = steps[safe: currentStepIndex + 1]
+        let cueStage = distance <= 50 ? 2 : (distance <= 150 ? 1 : 0)
+        switch cueStage {
+        case 2:
+            currentInstruction = "Sắp đến: \(nextStep?.instructions ?? step.instructions)"
+        case 1:
+            currentInstruction = "\(nextStep?.instructions ?? step.instructions) · trong \(distanceText)"
+        default:
+            currentInstruction = "\(step.instructions) · còn \(distanceText) đến điểm rẽ"
+        }
         statusMessage = "Đang dẫn đường · bước \(currentStepIndex + 1)/\(steps.count)"
         navigationUpdateID += 1
-        if forceSend || advanced {
+        if forceSend || advanced || cueStage != lastSentCueStage {
+            lastSentCueStage = cueStage
             navigationInstructionID += 1
         }
+    }
+
+    private func recalculateRoute(from location: CLLocation) {
+        guard !isRecalculatingRoute, let destination = selectedDestination else { return }
+        isRecalculatingRoute = true
+        offRouteSamples = 0
+        statusMessage = "Đã lệch khỏi tuyến đường. Đang tự tính lại…"
+
+        let destinationCoordinate = destination.placemark.coordinate
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: location.coordinate))
+        request.destination = destination
+        request.transportType = .automobile
+
+        Task {
+            defer { isRecalculatingRoute = false }
+            do {
+                let response = try await MKDirections(request: request).calculate()
+                guard isNavigating,
+                      selectedDestination?.placemark.coordinate.latitude == destinationCoordinate.latitude,
+                      selectedDestination?.placemark.coordinate.longitude == destinationCoordinate.longitude,
+                      let updatedRoute = response.routes.first else { return }
+                route = updatedRoute
+                currentStepIndex = 0
+                lastSentDistanceBucket = nil
+                lastSentCueStage = nil
+                statusMessage = "Đã cập nhật tuyến đường mới."
+                updateNavigation(at: location, forceSend: true)
+            } catch {
+                errorMessage = "Không thể tính lại tuyến đường: \(error.localizedDescription)"
+                statusMessage = "Đang giữ tuyến đường cũ; hãy kiểm tra vị trí và đường đi."
+            }
+        }
+    }
+
+    private func distance(from location: CLLocation, to polyline: MKPolyline) -> CLLocationDistance {
+        let count = polyline.pointCount
+        guard count > 0 else { return .infinity }
+        let origin = location.coordinate
+        let latitudeScale = 110_540.0
+        let longitudeScale = 111_320.0 * max(0.01, cos(origin.latitude * .pi / 180))
+        let points = polyline.points()
+
+        func meters(_ point: MKMapPoint) -> (x: Double, y: Double) {
+            (x: (point.coordinate.longitude - origin.longitude) * longitudeScale,
+             y: (point.coordinate.latitude - origin.latitude) * latitudeScale)
+        }
+
+        if count == 1 {
+            let point = meters(points[0])
+            return hypot(point.x, point.y)
+        }
+
+        var nearest = CLLocationDistance.infinity
+        for index in 0..<(count - 1) {
+            let a = meters(points[index])
+            let b = meters(points[index + 1])
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let lengthSquared = dx * dx + dy * dy
+            let projection = lengthSquared > 0
+                ? max(0, min(1, -(a.x * dx + a.y * dy) / lengthSquared))
+                : 0
+            nearest = min(nearest, hypot(a.x + projection * dx, a.y + projection * dy))
+        }
+        return nearest
     }
 
     private func endpoint(of step: MKRouteStep) -> CLLocation? {
