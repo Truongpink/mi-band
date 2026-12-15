@@ -54,6 +54,9 @@ struct DeviceScreen: View {
                     } label: {
                         Label("Chọn thư mục Mi Fitness", systemImage: "folder")
                     }
+                    Text("MiBand sẽ tìm manifest.sqlite bên trong thư mục và ghi nhớ quyền truy cập để tự đọc lại ở lần mở sau. Lần đầu anh vẫn cần chọn đúng khóa của vòng; các lần sau khóa được nạp từ Keychain theo thiết bị.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Button {
                         showManifestFilePicker = true
                     } label: {
