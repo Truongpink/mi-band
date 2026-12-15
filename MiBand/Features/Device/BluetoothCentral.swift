@@ -58,11 +58,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
         devices.removeAll()
         isScanning = true
-        stateText = "Đang kiểm tra thiết bị iOS đã kết nối và tìm FE95…"
-        let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
-        for peripheral in systemConnected {
-            addCandidate(peripheral, rssi: nil, advertisedName: nil)
-        }
+        stateText = "Đang quét thiết bị Xiaomi FE95…"
+        // Do not adopt peripherals already connected elsewhere in iOS (for example Mi Fitness).
         central.scanForPeripherals(withServices: [Self.xiaomiService], options: nil)
     }
 
@@ -76,7 +73,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         stopScan()
         resetProtocol()
         activePeripheral = candidate.peripheral
-        connectedName = candidate.name
+        connectedName = nil
         loadSavedAuthKey()
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
@@ -86,6 +83,15 @@ final class BluetoothCentral: NSObject, ObservableObject {
         } else {
             central.connect(candidate.peripheral, options: nil)
         }
+    }
+
+    /// Close only the BLE connection owned by this app after navigation ends.
+    /// This never asks iOS to disconnect a peripheral owned by another app.
+    func disconnectAfterNavigation() {
+        stopScan()
+        guard let peripheral = activePeripheral else { return }
+        connectionNote = "Đang đóng phiên BLE của MiBand sau dẫn đường…"
+        central.cancelPeripheralConnection(peripheral)
     }
 
     func reportKeyImportError(_ message: String) {
@@ -139,8 +145,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     func sendNavigationNotification(title: String, body: String) {
-        guard isAuthenticated else {
-            authStatus = "Cần xác thực Xiaomi thành công trước khi gửi chỉ dẫn."
+        guard isAuthenticated,
+              sessionReady,
+              activePeripheral?.state == .connected,
+              txCharacteristic != nil else {
+            authStatus = "Chưa có phiên BLE Xiaomi đã xác thực để gửi chỉ dẫn."
             return
         }
         let formatter = DateFormatter()
@@ -395,13 +404,18 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         activePeripheral = peripheral
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
-        connectionNote = "Đã kết nối BLE. Đang đọc dịch vụ FE95…"
+        connectionNote = "Đã kết nối BLE riêng của MiBand. Đang đọc dịch vụ FE95…"
         peripheral.discoverServices([Self.xiaomiService])
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        if activePeripheral?.identifier == peripheral.identifier {
+            activePeripheral = nil
+            connectedName = nil
+        }
         connectionNote = "Không kết nối được: \(error?.localizedDescription ?? "lỗi không xác định")."
         channelNote = "Chưa đọc được GATT."
+        resetProtocol()
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
