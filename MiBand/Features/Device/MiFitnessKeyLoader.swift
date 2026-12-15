@@ -30,10 +30,11 @@ struct BandKey: Equatable {
 
 enum KeyLoader {
     enum Failure: LocalizedError {
-        case noManifest, unreadable(String), noKeys(String)
+        case accessDenied, noManifest, unreadable(String), noKeys(String)
 
         var errorDescription: String? {
             switch self {
+            case .accessDenied: return String(localized: "iOS did not grant access to the selected Mi Fitness folder. Please select it again.")
             case .noManifest: return String(localized: "No VirtualDevice_registerList/manifest.sqlite in the chosen folder.")
             case .unreadable(let why): return String(localized: "Couldn't read manifest.sqlite: \(why)")
             case .noKeys(let diagnostics): return String(localized: "No encryptKey found. Details: \(diagnostics)")
@@ -44,8 +45,10 @@ enum KeyLoader {
     /// Accepts the Mi Fitness folder (or any folder above the manifest, or the manifest itself)
     /// and returns every device key found in the registerList_* entries.
     static func load(from url: URL) throws -> [BandKey] {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard url.startAccessingSecurityScopedResource() else {
+            throw Failure.accessDenied
+        }
+        defer { url.stopAccessingSecurityScopedResource() }
 
         var manifests: [URL] = []
         var isDirectory: ObjCBool = false
