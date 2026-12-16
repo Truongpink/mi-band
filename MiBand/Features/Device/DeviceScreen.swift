@@ -282,7 +282,7 @@ struct WatchOverviewScreen: View {
                             systemImage: bluetooth.connectedName == nil ? "ellipsis.circle" : "checkmark.circle.fill"
                         )
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(bluetooth.connectedName == nil ? .secondary : .green)
+                        .foregroundStyle(bluetooth.connectedName == nil ? Color.secondary : Color.green)
                         .fixedSize()
                     }
 
