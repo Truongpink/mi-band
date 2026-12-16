@@ -24,7 +24,7 @@
 | 1 | Khảo sát và phân tích | **HOÀN THÀNH – theo tiến trình đã xác nhận trong cuộc trò chuyện** |
 | 2 | Màn hình tổng quan | **IMPLEMENTED – CHỜ KIỂM CHỨNG** |
 | 3 | Thông tin thiết bị và ứng dụng | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
-| 4 | Kết nối Mi Fitness và xác thực tự động | IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED |
+| 4 | Chọn và đọc thư mục Mi Fitness (không xác thực BLE/Auth Key) | IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED |
 | 5 | Tùy chỉnh giao diện | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 6 | Thông tin và cảnh báo | **IMPLEMENTED – MỘT PHẦN; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED** |
 | 7 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
@@ -390,3 +390,34 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Nguồn đối chiếu: Xiaomi Support FAQ KA-230082 (mẫu rung tùy chỉnh qua Mi Fitness), Xiaomi Support FAQ KA-230059 (các nhóm thiết lập), Gadgetbridge Xiaomi protobuf docs (Wearing Mode và vibration patterns experimental), Gadgetbridge XiaomiSystemService/xiaomi.proto (các command/schema công khai). Các nguồn bên ngoài không thay thế kiểm thử Smart Band 9 thực tế.
 - Chưa thay đổi source. Chờ người dùng duyệt phạm vi source cụ thể theo ASK trong AGENTS.md và ECC-SHIN/CORE/PERMISSIONS.md.
 - Trạng thái Giai đoạn 6: RESEARCHED – WAITING_APPROVAL; chưa IMPLEMENTED.
+
+
+---
+
+## Quyết định kiến trúc ngày 2026-12-16 – Thay luồng kết nối tab Đồng hồ
+
+**Phạm vi:** chỉ thay luồng kết nối và giao diện tab Đồng hồ. Tab Dẫn đường được giữ nguyên để xử lý ở giai đoạn riêng sau.
+
+### Thay đổi source đã thực hiện
+
+- Thêm `MiBand/Features/Device/MiFitnessFolderStore.swift` để chọn thư mục, giữ security-scoped access, lưu/khôi phục bookmark và kiểm tra một số dấu hiệu cấu trúc thư mục Mi Fitness.
+- Thiết kế lại `DeviceScreen.swift`: bỏ quét BLE và các trường Auth Key khỏi giao diện kết nối của tab Đồng hồ; thêm chọn thư mục, chọn lại và Quên thư mục.
+- Thiết kế lại `WatchOverviewScreen`: không còn lấy trạng thái kết nối, pin, firmware từ BluetoothCentral; phân biệt “đã chọn thư mục” với “đã kết nối đồng hồ”. Các trường chưa đọc được giữ ở trạng thái chưa có dữ liệu.
+- Cập nhật `ContentView.swift`: tab Đồng hồ dùng MiFitnessFolderStore riêng; đối tượng Bluetooth hiện tại chỉ tiếp tục được truyền vào NavigationScreen, không dùng trong WatchOverviewScreen.
+- Đăng ký file MiFitnessFolderStore trong `MiBand.xcodeproj/project.pbxproj`.
+
+### Giới hạn và phần cố ý giữ nguyên
+
+- Chọn thư mục và nhận diện một số tên thư mục con **không chứng minh** đồng hồ đã kết nối, cũng không cung cấp dữ liệu pin/firmware hoặc kênh gửi lệnh.
+- Chưa có bằng chứng schema dữ liệu Mi Fitness trên iOS đủ để trích xuất chính xác model, pin, firmware hoặc danh sách ứng dụng; các trường này không được giả lập.
+- `BluetoothCentral.swift`, `XiaomiV2Protocol.swift` và `MiFitnessKeyLoader.swift` chưa bị xóa trong commit này vì mã hiện tại còn được NavigationScreen sử dụng thông qua ContentView. Xóa chúng ngay sẽ làm thay đổi chức năng Dẫn đường ngoài phạm vi đã duyệt.
+- Các khai báo Bluetooth trong Info.plist và các trạng thái BLE trong màn hình Cài đặt được giữ lại vì hiện vẫn thuộc luồng Dẫn đường. Chúng không còn được sử dụng bởi tab Đồng hồ mới.
+- Không chạy build, workflow, CI hoặc kiểm thử thiết bị theo phạm vi được duyệt.
+
+### Trạng thái xác minh
+
+- Source changes: IMPLEMENTED.
+- Build: NOT TESTED.
+- iPhone / Mi Fitness folder runtime: NOT TESTED.
+- Đồng hồ thật / đọc pin / firmware / truyền lệnh: NOT TESTED.
+- NavigationScreen và chức năng Dẫn đường: không chỉnh sửa.
