@@ -23,7 +23,7 @@
 |---|---|---|
 | 1 | Khảo sát và phân tích | **HOÀN THÀNH – theo tiến trình đã xác nhận trong cuộc trò chuyện** |
 | 2 | Màn hình tổng quan | **IMPLEMENTED – CHỜ KIỂM CHỨNG** |
-| 3 | Thông tin thiết bị và ứng dụng | CHƯA BẮT ĐẦU |
+| 3 | Thông tin thiết bị và ứng dụng | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 4 | Tùy chỉnh giao diện | CHƯA BẮT ĐẦU |
 | 5 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
 | 6 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
@@ -163,6 +163,15 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 - Các giới hạn chưa thể kiểm tra được ghi rõ; không tuyên bố hoàn tất nếu còn blocker trọng yếu.
 
 ---
+
+
+### 2026-12-16 – Giai đoạn 3: đọc thông tin thiết bị (một phần)
+- Sau khi Xiaomi V2 xác thực thành công, gửi lệnh đọc device info (type 2/subtype 2).
+- Dùng parser có sẵn để nhận model và firmware; hiển thị dữ liệu thực khi thiết bị phản hồi.
+- Thêm trạng thái thông tin thiết bị ở màn hình kết nối; màn hình tổng quan dùng model/firmware thực nếu có.
+- Không gửi lệnh danh sách ứng dụng 2/29 vì schema phản hồi chưa được xác minh; không giả lập dữ liệu hoặc thao tác quản lý.
+- Build, runtime và kiểm thử trên đồng hồ thật: NOT TESTED.
+- Giai đoạn 3 ở trạng thái IMPLEMENTED – MỘT PHẦN; còn danh sách ứng dụng và quản lý ứng dụng.
 
 ## Quy tắc triển khai xuyên suốt
 
