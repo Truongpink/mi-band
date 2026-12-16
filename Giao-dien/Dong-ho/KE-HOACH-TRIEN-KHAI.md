@@ -24,7 +24,7 @@
 | 1 | Khảo sát và phân tích | **HOÀN THÀNH – theo tiến trình đã xác nhận trong cuộc trò chuyện** |
 | 2 | Màn hình tổng quan | **IMPLEMENTED – CHỜ KIỂM CHỨNG** |
 | 3 | Thông tin thiết bị và ứng dụng | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
-| 4 | Tự động lấy Auth Key và xác thực từ Mi Fitness | IMPLEMENTED – CHỜ KIỂM CHỨNG |
+| 4 | Kết nối Mi Fitness và xác thực tự động | IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED |
 | 5 | Tùy chỉnh giao diện | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 6 | Thông tin và cảnh báo | **IMPLEMENTED – MỘT PHẦN; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED** |
 | 7 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
@@ -320,6 +320,15 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Cập nhật `DeviceScreen.swift`: bỏ ô nhập Auth Key thủ công; giữ trạng thái xác thực và danh sách khóa để chọn khi có nhiều thiết bị.
 - Build và kiểm thử trên iPhone/vòng thật: NOT TESTED.
 - Giai đoạn 4: IMPLEMENTED – CHỜ BUILD-VERIFIED / DEVICE-VERIFIED.
+
+### 2026-12-16 – Đơn giản hóa kết nối iOS qua thư mục Mi Fitness
+
+- Theo phê duyệt của Shin, tinh gọn màn hình kết nối theo quy trình iOS 5 bước đã ghi ở trên.
+- Giao diện chỉ còn thao tác chọn thư mục Mi Fitness gốc, trạng thái đọc dữ liệu và trạng thái xác thực; bỏ danh sách khóa và nội dung hướng người dùng tới nhập Auth Key.
+- BluetoothCentral không còn thuộc tính/luồng nhập khóa thủ công. Khóa được đọc tự động từ Mi Fitness, ghép với thiết bị theo quy tắc an toàn hiện có, lưu trong iPhone Keychain và dùng cho Xiaomi V2 authentication.
+- Giữ nguyên FE95 BLE, phiên Xiaomi V2, mã hóa lệnh, đọc pin/thông tin và luồng tự kết nối gửi chỉ dẫn. Không xóa dữ liệu Keychain đã lưu.
+- Khi có nhiều khóa nhưng không thể ghép chính xác theo tên thiết bị, ứng dụng không tự chọn bừa; hiển thị hướng dẫn kiểm tra vòng đang ghép trong Mi Fitness rồi chọn lại thư mục.
+- Build, CI, iPhone và đồng hồ thật: NOT TESTED. Cần kiểm tra thủ công quy trình chọn folder, xác thực, kết nối lại và gửi chỉ dẫn sau khi cài bản mới.
 
 ## Quy tắc triển khai xuyên suốt
 
