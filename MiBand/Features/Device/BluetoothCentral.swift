@@ -117,23 +117,31 @@ final class BluetoothCentral: NSObject, ObservableObject {
         keyImportStatus = message
     }
 
+    func reportKeyImportEvent(_ message: String) {
+        keyImportStatus = message
+    }
+
     func importMiFitnessFolder(from url: URL, saveBookmark: Bool = true) {
-        var bookmarkNote = " Đã khôi phục quyền truy cập thư mục đã lưu."
+        importedKeys = []
+        keyImportStatus = "Đã nhận URL thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
+
+        var bookmarkNote = " Đang dùng quyền thư mục đã lưu."
         if saveBookmark {
             do {
                 try persistMiFitnessFolderBookmark(for: url)
-                bookmarkNote = " Đã ghi nhớ quyền truy cập thư mục cho lần mở sau."
+                bookmarkNote = " Đã lưu bookmark quyền truy cập."
             } catch {
-                bookmarkNote = " Chưa ghi nhớ được quyền thư mục: \(error.localizedDescription)"
+                bookmarkNote = " Lưu bookmark thất bại: \(error.localizedDescription)"
             }
         }
 
+        keyImportStatus = "Đã nhận thư mục ‘\(url.lastPathComponent)’. Đang đọc dữ liệu.\(bookmarkNote)"
         do {
             importedKeys = try KeyLoader.load(from: url)
-            keyImportStatus = "Đã tìm thấy \(importedKeys.count) khóa. Chọn đúng thiết bị bên dưới.\(bookmarkNote)"
+            keyImportStatus = "Đọc thư mục thành công: tìm thấy \(importedKeys.count) khóa.\(bookmarkNote)"
         } catch {
             importedKeys = []
-            keyImportStatus = "\(error.localizedDescription)\(bookmarkNote)"
+            keyImportStatus = "Đã nhận URL ‘\(url.lastPathComponent)’ nhưng đọc dữ liệu thất bại: \(error.localizedDescription).\(bookmarkNote)"
         }
     }
 
