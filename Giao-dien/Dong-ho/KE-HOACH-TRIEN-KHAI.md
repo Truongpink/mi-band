@@ -49,19 +49,31 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 
 ## Giai đoạn 2 – Màn hình tổng quan
 
-**Trạng thái:** CHƯA BẮT ĐẦU.
+**Trạng thái:** IMPLEMENTED – CHƯA BUILD-VERIFIED / DEVICE-VERIFIED.
 
-### Phạm vi
-- Màn hình tổng quan đồng hồ.
-- Thông tin thiết bị.
-- Trạng thái kết nối.
-- Các mục chức năng chính và điều hướng vào từng mục.
+### Phạm vi đã triển khai
+- Thay nội dung tab “Thiết bị” bằng màn hình tổng quan và đổi nhãn thành “Đồng hồ”.
+- Đặt thứ tự tab theo ảnh G Navigation: Đồng hồ → Dẫn đường → Cài đặt; tạo thanh điều hướng nổi dạng capsule, mặc định mở tab Đồng hồ.
+- Tạo bố cục tổng quan: tiêu đề/nhóm Bands, tên thiết bị, trạng thái kết nối, minh họa vòng, các thẻ Pin / Tùy chỉnh / Ứng dụng / Bộ nhớ và thông tin Phần mềm.
+- Pin lấy từ `BluetoothCentral.batteryLevel`; nếu chưa đọc được thì hiển thị “Chưa đọc”. Tên và trạng thái kết nối lấy từ `connectedName`; không giả lập dữ liệu thiết bị.
+- Nút “Hướng dẫn kết nối” mở lại màn hình kết nối hiện có; giữ nguyên luồng quét BLE, chọn thư mục Mi Fitness và xác thực Auth Key.
 
-### Tiêu chí hoàn thành
-- Bố cục khớp ảnh tham chiếu và giữ nguyên cấu trúc G Navigation đã duyệt.
-- Thành phần hiển thị lấy từ dữ liệu thực; trạng thái thiếu dữ liệu phải thể hiện rõ.
-- Điều hướng hoạt động đúng; không làm hỏng chức năng hiện có.
-- Có kiểm tra source và ghi rõ mức kiểm chứng build/device.
+### File đã thay đổi
+- `MiBand/Features/Device/DeviceScreen.swift`: bổ sung `WatchOverviewScreen`, preview minh họa và các thẻ tổng quan; giữ nguyên `DeviceScreen` cũ.
+- `MiBand/App/ContentView.swift`: chuyển tab Đồng hồ lên đầu, đổi nhãn, thêm thanh tab capsule theo bố cục tham chiếu.
+
+### Giới hạn và việc còn lại
+- Ảnh minh họa vòng hiện là preview SwiftUI, chưa phải màn hình đồng hồ live.
+- Tùy chỉnh giao diện và danh sách ứng dụng vẫn để trạng thái chưa triển khai; thuộc các giai đoạn sau.
+- Firmware, bộ nhớ và các thông tin chưa có API/giao thức đọc được vẫn hiển thị trạng thái chưa có dữ liệu.
+- Các thẻ tính năng chưa điều hướng tới màn hình cấu hình tương ứng; cần hoàn thiện ở các giai đoạn chuyên biệt.
+- Chưa chạy build, test hoặc kiểm tra trên iPhone/đồng hồ thật theo giới hạn đã đặt.
+
+### Kiểm chứng
+- Source review: đã đối chiếu code mới với ảnh tổng quan `IMG_0436.png`, cấu trúc tab hiện tại và API trạng thái BLE có sẵn.
+- Build: NOT TESTED.
+- Device/runtime: NOT TESTED.
+- Giai đoạn 2 chưa được đánh dấu HOÀN THÀNH; chỉ ghi nhận phần giao diện tổng quan đã IMPLEMENTED.
 
 ## Giai đoạn 3 – Thông tin thiết bị và ứng dụng
 
