@@ -78,7 +78,7 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 
 ## Giai đoạn 3 – Thông tin thiết bị và ứng dụng
 
-**Trạng thái:** IMPLEMENTED – MỘT PHẦN; CHƯA BUILD-VERIFIED / DEVICE-VERIFIED.
+**Trạng thái:** IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED.
 
 ### Phạm vi
 - Thông tin đồng hồ.
@@ -177,18 +177,25 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 ### File thay đổi trong lượt này
 - MiBand/Features/Device/DeviceScreen.swift – bổ sung điều hướng và các công tắc cho hai nhóm Thông tin/Tốc độ.
 
+### Đã khắc phục trong lượt tiếp tục Giai đoạn 5
+- Mở rộng WatchCustomizationPreview để nhận đầy đủ cài đặt đang lưu: độ nét/zoom bản đồ, màu tuyến đường/mũi tên, biểu tượng vị trí, tỷ lệ các thành phần và bốn công tắc hiển thị.
+- Bật/tắt giờ hiện tại, giờ đến/quãng đường, tốc độ/biển giới hạn và camera được phản ánh ngay trong preview; các thanh chỉnh tỷ lệ tương ứng cũng tác động trực tiếp lên thành phần preview.
+- Độ nét và zoom bản đồ làm thay đổi cách vẽ tuyến đường trong preview; màu và biểu tượng vị trí tiếp tục lấy trực tiếp từ lựa chọn đã lưu.
+- Bổ sung kéo trực tiếp khối nội dung trên preview để chỉnh vị trí ngang/dọc; hai độ lệch được lưu bằng AppStorage và giới hạn biên để tránh kéo quá xa.
+- Sửa restoreDefaults() để khôi phục cả bốn công tắc và hai tọa độ kéo về mặc định, ngoài các giá trị đã reset trước đó.
+- Không thay đổi ContentView.swift, BLE, Keychain, luồng Mi Fitness hoặc giao thức kết nối.
+
 ### Giới hạn / việc còn lại
-- Chưa có bằng chứng các tùy chọn đang được áp dụng vào payload gửi xuống đồng hồ; giao thức hiển thị cần được xác minh ở giai đoạn tích hợp.
-- Các màn hình xem trước hiện là preview SwiftUI, không phải ảnh render từ firmware hoặc thiết bị thật.
-- Chưa xác minh thao tác kéo-thả vị trí trực tiếp như mô tả trong ảnh; màn hình hiện có thanh chỉnh tỷ lệ.
-- Cần tiếp tục rà soát khoảng cách, tỷ lệ, kiểu chữ, trạng thái chọn và hành vi khôi phục so với toàn bộ ảnh gốc.
+- Preview vẫn là mô phỏng SwiftUI với dữ liệu minh họa, không phải ảnh render từ firmware/đồng hồ thật. Độ nét/zoom là phản hồi trực quan mô phỏng, chưa chứng minh thay đổi thuật toán bản đồ thực tế.
+- Các tùy chọn hiện lưu trên iPhone; chưa có bằng chứng được serialize/gửi xuống đồng hồ. Việc áp dụng cấu hình thiết bị thuộc phần tích hợp giao thức ở Giai đoạn 7.
+- Kéo-thả hiện điều chỉnh vị trí khối nội dung trong preview và lưu cục bộ; chưa xác minh firmware hỗ trợ vị trí tùy biến tương ứng.
+- Cần build và chạy trên iPhone để xác minh SwiftUI layout/gesture, sau đó đối chiếu ảnh runtime với IMG_0441.png–IMG_0448.png. Không tự chạy build/CI theo quy tắc dự án.
 
 ### Kiểm chứng
-- Repository/source review: đã kiểm tra file trên main trước và sau thay đổi.
-- Ảnh tham chiếu: đã mở trực tiếp các ảnh IMG_0436.png đến IMG_0452.png; đặc biệt đối chiếu IMG_0441.png–IMG_0448.png cho Giai đoạn 5.
-- Static review: xác nhận các hàng Thông tin/Tốc độ trước đây chỉ là hàng trình bày, nay có điều hướng và điều khiển lưu trạng thái.
+- Repository/source review: fetch lại file trên main sau commit; xác nhận đủ 5 điểm gọi preview đều truyền toàn bộ tham số, các công tắc được điều kiện hóa trong preview, có DragGesture và AppStorage cho offset.
+- Static logic review: xác nhận restoreDefaults() reset bốn công tắc và hai offset.
 - Build, simulator, iPhone và đồng hồ thật: NOT TESTED.
-- Pixel-perfect: NOT VERIFIED; chưa có ảnh chụp runtime để so sánh.
+- Pixel-perfect và áp dụng cấu hình xuống firmware: NOT VERIFIED.
 
 ### Tiêu chí hoàn thành
 - Từng màn hình và trạng thái khớp ảnh tham chiếu, có so sánh trực quan.
@@ -288,3 +295,14 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Build, simulator, iPhone và đồng hồ thật: `NOT TESTED`; Giai đoạn 5 chưa được đánh dấu `HOÀN THÀNH`.
 - Mốc tiếp tục: hoàn thiện/đối chiếu các phần còn lại của Giai đoạn 5; không làm lại các phần đã IMPLEMENTED.
 - Nguồn commit: https://github.com/Truongpink/mi-band/commits/main
+
+
+### 2026-12-16 – Giai đoạn 5: đồng bộ preview, kéo-thả vị trí và reset
+- Theo phê duyệt của người dùng, cập nhật MiBand/Features/Device/DeviceScreen.swift trên main.
+- WatchCustomizationPreview nhận đầy đủ các lựa chọn cài đặt; thay đổi công tắc, tỷ lệ, màu, biểu tượng, độ nét và zoom được phản ánh trong preview.
+- Bổ sung kéo trực tiếp khối nội dung preview theo hai trục; lưu offset bằng AppStorage và giới hạn biên kéo.
+- Sửa restoreDefaults() để reset bốn công tắc hiển thị và hai offset, cùng các tùy chọn đã có.
+- Kiểm tra lại source sau commit: 5/5 điểm gọi preview truyền tham số mới; 4 công tắc có điều kiện hiển thị; có DragGesture; có lưu offset; reset có đủ giá trị.
+- Commit source: 6769fe0 (feat(watch): sync customization preview and position controls).
+- Build, simulator, iPhone và đồng hồ thật: NOT TESTED. Preview vẫn dùng dữ liệu mẫu; chưa chứng minh cấu hình được gửi xuống firmware.
+- Trạng thái Giai đoạn 5: IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED. Không đánh dấu hoàn thành tuyệt đối khi chưa có kiểm chứng runtime.
