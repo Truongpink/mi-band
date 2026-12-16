@@ -104,6 +104,13 @@ struct DeviceScreen: View {
                     onPick: { url in
                         bluetooth.importMiFitnessFolder(from: url)
                     },
+                    onSelectionReceived: { count, url in
+                        if let url {
+                            bluetooth.reportKeyImportEvent("Delegate iOS đã chạy: nhận \(count) URL, thư mục ‘\(url.lastPathComponent)’. Đang đóng bộ chọn…")
+                        } else {
+                            bluetooth.reportKeyImportEvent("Delegate iOS đã chạy nhưng số URL nhận được là \(count), không phải 1.")
+                        }
+                    },
                     onCancel: {
                         bluetooth.reportKeyImportError("Anh chưa chọn thư mục Mi Fitness.")
                     }
@@ -119,6 +126,7 @@ struct DeviceScreen: View {
 private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
+    let onSelectionReceived: (Int, URL?) -> Void
     let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -160,6 +168,7 @@ private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             let selectedURL = urls.count == 1 ? urls.first : nil
+            parent.onSelectionReceived(urls.count, selectedURL)
             parent.isPresented = false
             controller.dismiss(animated: true) { [weak self] in
                 self?.presenter?.folderPickerDidFinish()
