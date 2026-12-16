@@ -130,6 +130,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     func importMiFitnessFolder(from url: URL, saveBookmark: Bool = true) {
         importedKeys = []
+        pendingImportedKey = nil
         keyImportStatus = "Đã nhận URL thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
 
         var bookmarkNote = " Đang dùng quyền thư mục đã lưu."
@@ -515,7 +516,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 if authKey != nil {
                     startAuthentication()
                 } else {
-                    authStatus = "Kênh sẵn sàng. Nhập auth key 16 byte để xác thực."
+                    authStatus = "Kênh BLE đã sẵn sàng. Chọn thư mục Mi Fitness để tự lấy khóa và xác thực."
                 }
             case MiFrame.kindData:
                 sendFrame(MiFrame.encode(kind: MiFrame.kindAck, seq: packet.seq, payload: Data()))
@@ -635,7 +636,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         activePeripheral = peripheral
-        activeDeviceName = peripheral.name
+        activeDeviceName = peripheral.name ?? activeDeviceName
         if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
@@ -647,6 +648,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         if activePeripheral?.identifier == peripheral.identifier {
             activePeripheral = nil
+            activeDeviceName = nil
             connectedName = nil
         }
         isNavigationConnectionRequested = false
