@@ -42,45 +42,28 @@ struct DeviceScreen: View {
                         }
                     }
                 }
-                Section("Thiết lập tự động dẫn đường") {
-                    Text("Thiết lập lần đầu: kết nối vòng tại đây và chọn thư mục Mi Fitness để MiBand tự đọc khóa. Khóa được lưu trong Keychain theo thiết bị; những lần sau ứng dụng tự nạp và xác thực khi kết nối. Sau khi đã chọn vòng một lần, các hành trình sau sẽ tự kết nối cục bộ để gửi chỉ dẫn rồi đóng phiên khi kết thúc.")
+                Section("Kết nối Mi Fitness") {
+                    Text("1. Kết nối vòng với Mi Fitness trước. 2. Nhấn bên dưới và chọn thư mục Mi Fitness gốc trong ứng dụng Tệp. 3. Nhấn Mở. MiBand tự đọc dữ liệu và xác thực bảo mật; không cần nhập mã.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                }
-                Section("Lấy auth key từ Mi Fitness") {
                     Button {
-                        bluetooth.reportKeyImportEvent("Đang chờ iOS xác nhận thư mục. Sau khi vào Mi Fitness, hãy nhấn Mở ở góc trên bên phải.")
+                        bluetooth.reportKeyImportEvent("Đang chờ iOS xác nhận thư mục. Chọn thư mục Mi Fitness gốc rồi nhấn Mở.")
                         showKeyFolderPicker = true
                     } label: {
                         Label("Chọn thư mục Mi Fitness", systemImage: "folder")
                     }
-                    Text("Chọn nguyên thư mục Mi Fitness như hướng dẫn của G Navigation. MiBand tự tìm dữ liệu cần thiết bên trong và ghi nhớ quyền truy cập để dùng lại ở lần mở sau; không cần chọn file riêng lẻ.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                     Text(bluetooth.keyImportStatus)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    ForEach(Array(bluetooth.importedKeys.enumerated()), id: \.offset) { _, key in
-                        Button {
-                            bluetooth.useImportedKey(key)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(key.name).foregroundStyle(.primary)
-                                Text("\(key.mac ?? "Không có MAC") · \(key.masked)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
                 }
-                Section("Xác thực tự động") {
+                Section("Trạng thái kết nối") {
                     Text(bluetooth.authStatus)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if let battery = bluetooth.batteryLevel {
                         LabeledContent("Pin vòng", value: "\(battery)%")
                     }
-                    Text("MiBand tự lấy khóa từ thư mục Mi Fitness đã chọn, lưu an toàn trong iPhone Keychain theo thiết bị và xác thực khi kênh BLE sẵn sàng. Không cần nhập Auth Key thủ công.")
+                    Text("Sau lần thiết lập đầu tiên, MiBand tự nạp thông tin bảo mật đã lưu trên iPhone khi kết nối lại.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
