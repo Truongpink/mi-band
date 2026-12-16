@@ -29,7 +29,7 @@
 | 6 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
 | 7 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
 
-**Tiến độ tổng thể:** Chưa tính phần trăm. Sáu giai đoạn có khối lượng và tiêu chí nghiệm thu khác nhau; không lấy tỷ lệ số giai đoạn hoàn thành làm phần trăm sản phẩm.
+**Tiến độ tổng thể:** Chưa tính phần trăm. Bảy giai đoạn có khối lượng và tiêu chí nghiệm thu khác nhau; không lấy tỷ lệ số giai đoạn hoàn thành làm phần trăm sản phẩm.
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### Công việc
 - [x] Ghi nhận thư mục ảnh tham chiếu `Giao-dien/Dong-ho`.
-- [x] Thống nhất lộ trình gồm 6 giai đoạn.
+- [x] Thống nhất lộ trình gồm 7 giai đoạn.
 - [x] Xác định nguyên tắc đối chiếu giao diện với ảnh tham chiếu.
 - [ ] Lập danh mục chi tiết từng ảnh và ánh xạ ảnh ↔ chức năng khi bắt đầu triển khai.
 
@@ -57,7 +57,7 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 - Đặt thứ tự tab theo ảnh G Navigation: Đồng hồ → Dẫn đường → Cài đặt; tạo thanh điều hướng nổi dạng capsule, mặc định mở tab Đồng hồ.
 - Tạo bố cục tổng quan: tiêu đề/nhóm Bands, tên thiết bị, trạng thái kết nối, minh họa vòng, các thẻ Pin / Tùy chỉnh / Ứng dụng / Bộ nhớ và thông tin Phần mềm.
 - Pin lấy từ `BluetoothCentral.batteryLevel`; nếu chưa đọc được thì hiển thị “Chưa đọc”. Tên và trạng thái kết nối lấy từ `connectedName`; không giả lập dữ liệu thiết bị.
-- Nút “Hướng dẫn kết nối” mở lại màn hình kết nối hiện có; giữ nguyên luồng quét BLE, chọn thư mục Mi Fitness và xác thực Auth Key.
+- Nút “Hướng dẫn kết nối” mở lại màn hình kết nối hiện có; giữ nguyên luồng quét BLE, chọn thư mục Mi Fitness và xác thực Xiaomi V2.
 
 ### File đã thay đổi
 - `MiBand/Features/Device/DeviceScreen.swift`: bổ sung `WatchOverviewScreen`, preview minh họa và các thẻ tổng quan; giữ nguyên `DeviceScreen` cũ.
