@@ -1,19 +1,67 @@
 import SwiftUI
 
+private enum MainTab: Hashable {
+    case watch
+    case navigation
+    case settings
+}
+
 struct ContentView: View {
     @StateObject private var navigation = NavigationViewModel()
     @StateObject private var bluetooth = BluetoothCentral()
+    @State private var selectedTab: MainTab = .watch
 
     var body: some View {
-        TabView {
-            NavigationScreen(viewModel: navigation, bluetooth: bluetooth)
-                .tabItem { Label("Dẫn đường", systemImage: "map") }
+        TabView(selection: $selectedTab) {
             WatchOverviewScreen(bluetooth: bluetooth)
+                .tag(MainTab.watch)
                 .tabItem { Label("Đồng hồ", systemImage: "applewatch") }
+
+            NavigationScreen(viewModel: navigation, bluetooth: bluetooth)
+                .tag(MainTab.navigation)
+                .tabItem { Label("Dẫn đường", systemImage: "location.north.fill") }
+
             SettingsScreen()
-                .tabItem { Label("Cài đặt", systemImage: "gearshape") }
+                .tag(MainTab.settings)
+                .tabItem { Label("Cài đặt", systemImage: "gearshape.fill") }
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 4) {
+                tabButton("Đồng hồ", systemImage: "applewatch", tab: .watch)
+                tabButton("Dẫn đường", systemImage: "location.north.fill", tab: .navigation)
+                tabButton("Cài đặt", systemImage: "gearshape.fill", tab: .settings)
+            }
+            .padding(6)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.9), lineWidth: 1))
+            .frame(maxWidth: 320)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
         }
         .tint(.cyan)
+    }
+
+    private func tabButton(_ title: String, systemImage: String, tab: MainTab) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 23, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(selectedTab == tab ? Color.blue : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background {
+                if selectedTab == tab {
+                    Capsule().fill(Color.primary.opacity(0.09))
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
