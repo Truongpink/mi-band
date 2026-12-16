@@ -22,7 +22,7 @@
 | Giai đoạn | Nội dung | Trạng thái hiện tại |
 |---|---|---|
 | 1 | Khảo sát và phân tích | **HOÀN THÀNH – theo tiến trình đã xác nhận trong cuộc trò chuyện** |
-| 2 | Màn hình tổng quan | CHƯA BẮT ĐẦU |
+| 2 | Màn hình tổng quan | **IMPLEMENTED – CHỜ KIỂM CHỨNG** |
 | 3 | Thông tin thiết bị và ứng dụng | CHƯA BẮT ĐẦU |
 | 4 | Tùy chỉnh giao diện | CHƯA BẮT ĐẦU |
 | 5 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
@@ -152,3 +152,10 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 - Giai đoạn 1 được đánh dấu hoàn thành theo tiến trình đã xác nhận trong cuộc trò chuyện; chưa tái kiểm tra trực tiếp toàn bộ assets trong lần cập nhật này.
 - Giai đoạn 2–6 giữ trạng thái chưa bắt đầu; không suy diễn tiến độ source/build/device.
 - Việc tiếp theo: bắt đầu giai đoạn 2 sau khi rà soát source và ảnh tham chiếu.
+
+
+### 2026-12-16 – Giai đoạn 2: triển khai màn hình tổng quan
+- Đã thêm màn hình tổng quan Đồng hồ, đổi nhãn tab và sắp xếp thanh tab theo ảnh tham chiếu G Navigation.
+- Dữ liệu pin/kết nối chỉ hiển thị khi có dữ liệu từ BluetoothCentral; các trường chưa hỗ trợ được ghi rõ, không dùng dữ liệu giả.
+- Giữ nguyên màn hình kết nối BLE/Auth Key hiện có và mở nó từ nút Hướng dẫn kết nối.
+- Source đã cập nhật trên main; build và kiểm thử thiết bị chưa chạy. Giai đoạn 2 ở trạng thái IMPLEMENTED – CHỜ KIỂM CHỨNG, chưa phải HOÀN THÀNH.
