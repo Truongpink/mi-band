@@ -24,6 +24,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var isAuthenticated = false
     @Published private(set) var batteryLevel: Int?
     @Published private(set) var deviceModel: String?
+    @Published private(set) var serialNumber: String?
     @Published private(set) var firmwareVersion: String?
     @Published private(set) var deviceInfoNote = "Chưa đọc thông tin thiết bị."
     @Published private(set) var importedKeys: [BandKey] = []
@@ -442,6 +443,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         isAuthenticated = false
         batteryLevel = nil
         deviceModel = nil
+        serialNumber = nil
         firmwareVersion = nil
         deviceInfoNote = "Chưa đọc thông tin thiết bị."
     }
@@ -589,6 +591,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 return
             }
             deviceModel = info.model.isEmpty ? nil : info.model
+            serialNumber = info.serial.isEmpty ? nil : info.serial
             firmwareVersion = info.firmware.isEmpty ? nil : info.firmware
             let available = [deviceModel, firmwareVersion].compactMap { $0 }
             deviceInfoNote = available.isEmpty ? "Thiết bị không trả về model hoặc firmware." : "Đã nhận thông tin thiết bị từ Xiaomi V2."
