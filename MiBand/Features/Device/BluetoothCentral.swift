@@ -23,6 +23,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var authStatus = "Chưa xác thực Xiaomi."
     @Published private(set) var isAuthenticated = false
     @Published private(set) var batteryLevel: Int?
+    @Published private(set) var deviceModel: String?
+    @Published private(set) var firmwareVersion: String?
+    @Published private(set) var deviceInfoNote = "Chưa đọc thông tin thiết bị."
     @Published private(set) var importedKeys: [BandKey] = []
     @Published private(set) var keyImportStatus = "Chưa nhập khóa từ Mi Fitness."
 
@@ -389,6 +392,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
         isAuthenticating = false
         isAuthenticated = false
         batteryLevel = nil
+        deviceModel = nil
+        firmwareVersion = nil
+        deviceInfoNote = "Chưa đọc thông tin thiết bị."
     }
 
     private func startSession() {
@@ -514,9 +520,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if type == MiAuth.commandTypeAuth && subtype == MiAuth.subtypeAuth {
             isAuthenticated = true
             isAuthenticating = false
-            authStatus = "Xác thực Xiaomi thành công. Đang đọc pin…"
+            authStatus = "Xác thực Xiaomi thành công. Đang đọc pin và thông tin thiết bị…"
             isNavigationConnectionRequested = false
             sendCommand(MiAuth.batteryCommand(), encrypted: true)
+            sendCommand(MiAuth.systemGet(2), encrypted: true)
             flushPendingNavigation()
             return
         }
@@ -524,6 +531,18 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if type == 2 && subtype == 1, let level = MiAuth.batteryLevel(command) {
             batteryLevel = Int(level)
             authStatus = "Đã xác thực và đọc được pin vòng: \(level)%."
+            return
+        }
+
+        if type == 2 && subtype == 2 {
+            guard let info = MiAuth.deviceInfo(command) else {
+                deviceInfoNote = "Vòng đã phản hồi nhưng dữ liệu thông tin thiết bị không đúng định dạng."
+                return
+            }
+            deviceModel = info.model.isEmpty ? nil : info.model
+            firmwareVersion = info.firmware.isEmpty ? nil : info.firmware
+            let available = [deviceModel, firmwareVersion].compactMap { $0 }
+            deviceInfoNote = available.isEmpty ? "Thiết bị không trả về model hoặc firmware." : "Đã nhận thông tin thiết bị từ Xiaomi V2."
         }
     }
 }
