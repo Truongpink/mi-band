@@ -462,6 +462,10 @@ private struct WatchCustomizationScreen: View {
     @AppStorage("watch.customization.cameraScale") private var cameraScale = 1.0
     @AppStorage("watch.customization.clockScale") private var clockScale = 1.75
     @AppStorage("watch.customization.positionScale") private var positionScale = 1.0
+    @AppStorage("watch.customization.showCurrentTime") private var showCurrentTime = true
+    @AppStorage("watch.customization.showETA") private var showETA = true
+    @AppStorage("watch.customization.showSpeedAndLimit") private var showSpeedAndLimit = true
+    @AppStorage("watch.customization.showCamera") private var showCamera = true
 
     @State private var selectedTab: WatchCustomizationTab = .text
 
@@ -516,8 +520,18 @@ private struct WatchCustomizationScreen: View {
                                     customizationRow("Cỡ & vị trí", detail: "Mặc định", symbol: "textformat.size", tint: .orange)
                                 }
                                 .buttonStyle(.plain)
-                                customizationRow("Thông tin", detail: "Giờ · Giờ đến", symbol: "clock", tint: .cyan)
-                                customizationRow("Tốc độ", detail: "Tốc độ · Camera", symbol: "speedometer", tint: .red)
+                                NavigationLink {
+                                    infoSettingsScreen
+                                } label: {
+                                    customizationRow("Thông tin", detail: "Giờ · Giờ đến", symbol: "clock", tint: .cyan)
+                                }
+                                .buttonStyle(.plain)
+                                NavigationLink {
+                                    speedSettingsScreen
+                                } label: {
+                                    customizationRow("Tốc độ", detail: "Tốc độ · Camera", symbol: "speedometer", tint: .red)
+                                }
+                                .buttonStyle(.plain)
                             } else {
                                 NavigationLink {
                                     mapSettingsScreen
@@ -638,6 +652,74 @@ private struct WatchCustomizationScreen: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Bản đồ")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var infoSettingsScreen: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                WatchCustomizationPreview(
+                    tab: .text,
+                    routeColor: color(for: routeColor),
+                    turnColor: color(for: turnColor),
+                    locationIcon: locationIcon,
+                    turnScale: turnArrowScale,
+                    distanceScale: distanceScale,
+                    streetScale: streetScale,
+                    clockScale: clockScale
+                )
+                .frame(height: 250)
+                .padding(.horizontal, 80)
+
+                VStack(spacing: 0) {
+                    Toggle("Giờ hiện tại", isOn: $showCurrentTime)
+                        .padding(.vertical, 16)
+                    Divider()
+                    Toggle("Giờ đến và quãng đường", isOn: $showETA)
+                        .padding(.vertical, 16)
+                }
+                .font(.system(size: 17, weight: .medium))
+                .padding(.horizontal, 20)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+            }
+            .padding(16)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Thông tin")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var speedSettingsScreen: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                WatchCustomizationPreview(
+                    tab: .text,
+                    routeColor: color(for: routeColor),
+                    turnColor: color(for: turnColor),
+                    locationIcon: locationIcon,
+                    turnScale: turnArrowScale,
+                    distanceScale: distanceScale,
+                    streetScale: streetScale,
+                    clockScale: clockScale
+                )
+                .frame(height: 250)
+                .padding(.horizontal, 80)
+
+                VStack(spacing: 0) {
+                    Toggle("Tốc độ và biển giới hạn", isOn: $showSpeedAndLimit)
+                        .padding(.vertical, 16)
+                    Divider()
+                    Toggle("Camera", isOn: $showCamera)
+                        .padding(.vertical, 16)
+                }
+                .font(.system(size: 17, weight: .medium))
+                .padding(.horizontal, 20)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+            }
+            .padding(16)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Tốc độ")
         .navigationBarTitleDisplayMode(.inline)
     }
 
