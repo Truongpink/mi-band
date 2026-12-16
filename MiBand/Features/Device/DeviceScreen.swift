@@ -73,20 +73,14 @@ struct DeviceScreen: View {
                         }
                     }
                 }
-                Section("Xác thực Xiaomi") {
-                    SecureField("Auth key 32 ký tự hex", text: $bluetooth.authKeyInput)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Lưu khóa và xác thực") {
-                        bluetooth.saveAuthKeyAndAuthenticate()
-                    }
+                Section("Xác thực tự động") {
                     Text(bluetooth.authStatus)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if let battery = bluetooth.batteryLevel {
                         LabeledContent("Pin vòng", value: "\(battery)%")
                     }
-                    Text("Khóa 16 byte được lưu trong iPhone Keychain theo UUID thiết bị. Không gửi khóa lên GitHub hoặc chia sẻ qua tin nhắn.")
+                    Text("MiBand tự lấy khóa từ thư mục Mi Fitness đã chọn, lưu an toàn trong iPhone Keychain theo thiết bị và xác thực khi kênh BLE sẵn sàng. Không cần nhập Auth Key thủ công.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
