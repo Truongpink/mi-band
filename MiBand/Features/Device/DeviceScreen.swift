@@ -98,8 +98,8 @@ struct DeviceScreen: View {
                 }
             }
             .navigationTitle("Thiết bị")
-            .background {
-                MiFitnessFolderPickerPresenter(
+            .sheet(isPresented: $showKeyFolderPicker) {
+                MiFitnessFolderPicker(
                     isPresented: $showKeyFolderPicker,
                     onPick: { url in
                         bluetooth.importMiFitnessFolder(from: url)
@@ -108,114 +108,54 @@ struct DeviceScreen: View {
                         bluetooth.reportKeyImportError("Anh chưa chọn thư mục Mi Fitness.")
                     }
                 )
-                .frame(width: 1, height: 1)
+                .ignoresSafeArea()
             }
         }
     }
 }
 
-/// Presents the native Files folder picker from the visible UIKit view hierarchy.
-/// This avoids embedding the document picker itself inside a SwiftUI sheet.
-private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
+/// Wraps Apple's native directory picker directly in SwiftUI's sheet lifecycle.
+/// The picker returns the selected directory URL, not a URL inside that directory.
+private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
     let onCancel: () -> Void
 
-    func makeUIViewController(context: Context) -> FolderPickerHostController {
-        let controller = FolderPickerHostController()
-        controller.onPick = { url in
-            self.isPresented = false
-            self.onPick(url)
-        }
-        controller.onCancel = {
-            self.isPresented = false
-            self.onCancel()
-        }
-        controller.isPickerRequested = isPresented
-        return controller
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
     }
 
-    func updateUIViewController(_ controller: FolderPickerHostController, context: Context) {
-        controller.onPick = { url in
-            self.isPresented = false
-            self.onPick(url)
-        }
-        controller.onCancel = {
-            self.isPresented = false
-            self.onCancel()
-        }
-        controller.isPickerRequested = isPresented
-    }
-}
-
-private final class FolderPickerHostController: UIViewController, UIDocumentPickerDelegate {
-    var onPick: ((URL) -> Void)?
-    var onCancel: (() -> Void)?
-    var isPickerRequested = false {
-        didSet {
-            if isPickerRequested {
-                presentFolderPickerIfNeeded()
-            }
-        }
-    }
-
-    private var isPresentingPicker = false
-
-    override func loadView() {
-        let view = UIView()
-        view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
-        self.view = view
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        presentFolderPickerIfNeeded()
-    }
-
-    private func presentFolderPickerIfNeeded() {
-        guard isPickerRequested,
-              viewIfLoaded?.window != nil,
-              !isPresentingPicker else { return }
-
-        var presenter = view.window?.rootViewController ?? self
-        while let presented = presenter.presentedViewController {
-            presenter = presented
-        }
-        guard presenter.viewIfLoaded?.window != nil else { return }
-
-        let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.folder],
-            asCopy: false
-        )
-        picker.delegate = self
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        picker.delegate = context.coordinator
         picker.allowsMultipleSelection = false
-        isPresentingPicker = true
-        presenter.present(picker, animated: true)
+        return picker
     }
 
-    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard urls.count == 1, let url = urls.first else {
-            finishPicking(nil, picker: controller)
-            return
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var parent: MiFitnessFolderPicker
+
+        init(_ parent: MiFitnessFolderPicker) {
+            self.parent = parent
         }
-        finishPicking(url, picker: controller)
-    }
 
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        finishPicking(nil, picker: controller)
-    }
-
-    private func finishPicking(_ url: URL?, picker: UIViewController) {
-        isPickerRequested = false
-        picker.dismiss(animated: true) { [weak self] in
-            guard let self else { return }
-            self.isPresentingPicker = false
-            if let url {
-                self.onPick?(url)
-            } else {
-                self.onCancel?()
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first, urls.count == 1 else {
+                parent.isPresented = false
+                parent.onCancel()
+                return
             }
+            parent.isPresented = false
+            parent.onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.isPresented = false
+            parent.onCancel()
         }
     }
 }
