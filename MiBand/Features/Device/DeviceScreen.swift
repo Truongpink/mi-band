@@ -43,7 +43,7 @@ struct DeviceScreen: View {
                     }
                 }
                 Section("Thiết lập tự động dẫn đường") {
-                    Text("Thiết lập lần đầu: kết nối vòng tại đây. Nếu Auth Key đã lưu trong Keychain, MiBand sẽ tự nạp; nếu chưa, hãy nhập hoặc lấy khóa từ Mi Fitness và xác thực. Sau khi đã chọn vòng một lần, các hành trình sau sẽ tự kết nối cục bộ để gửi chỉ dẫn rồi đóng phiên khi kết thúc.")
+                    Text("Thiết lập lần đầu: kết nối vòng tại đây và chọn thư mục Mi Fitness để MiBand tự đọc khóa. Khóa được lưu trong Keychain theo thiết bị; những lần sau ứng dụng tự nạp và xác thực khi kết nối. Sau khi đã chọn vòng một lần, các hành trình sau sẽ tự kết nối cục bộ để gửi chỉ dẫn rồi đóng phiên khi kết thúc.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
