@@ -151,6 +151,45 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Không tự chọn mơ hồ khi có nhiều khóa.
 - Lưu và nạp khóa theo đúng UUID thiết bị; xác thực Xiaomi V2 thành công trên vòng thật.
 
+## Hướng dẫn kết nối đồng hồ với tool (quy trình 5 bước)
+
+> **Điều kiện bắt buộc:** ghép đôi/kết nối đồng hồ với ứng dụng **Mi Fitness trước**. Sau đó mới kết nối trong tool. Tool cần quyền truy cập nguyên thư mục Mi Fitness để tự tìm dữ liệu Auth Key; không yêu cầu người dùng chọn file SQLite riêng lẻ.
+
+### Bước 1 – Kết nối đồng hồ với Mi Fitness trước
+- Mở ứng dụng Mi Fitness và hoàn tất ghép đôi/kết nối đồng hồ.
+- Sau khi Mi Fitness đã nhận đồng hồ, quay lại tool, vào tab **Đồng hồ** và nhấn **Kết nối**.
+- Nếu tool đang hiện “Chưa kết nối với đồng hồ”, đây là lời nhắc phải kết nối qua Mi Fitness trước rồi mới tiếp tục.
+- Ảnh minh họa: [Bước 1 – màn hình nhắc kết nối Mi Fitness trước](https://github.com/user-attachments/assets/b81d3f1b-c3f5-4992-8224-c6c386dd386b).
+
+### Bước 2 – Mở bộ chọn thư mục trên iPhone
+- Sau khi nhấn **Kết nối** trong tool, iOS mở ứng dụng Tệp (Files).
+- Tại mục **Trên iPhone**, tìm thư mục **Mi Fitness**.
+- Ảnh minh họa: [Bước 2 – danh sách thư mục Trên iPhone](https://github.com/user-attachments/assets/908c67fa-dff4-4e1e-8a11-6a80db29e3b3).
+
+### Bước 3 – Chọn nguyên thư mục Mi Fitness
+- Chạm vào thư mục **Mi Fitness** trong mục Trên iPhone.
+- Xác nhận đang ở bên trong thư mục Mi Fitness. Ảnh tham chiếu cho thấy các thư mục con như `AppConfig`, `com.xiaomi.miwear.deviceconfig`, `DataBase`, `deviceAni`, `MIWDataLog`...
+- Không chọn riêng `com.xiaomi.miwear.deviceconfig`, `DataBase` hoặc một file con. Tool cần được cấp quyền với **thư mục Mi Fitness gốc**.
+- Ảnh minh họa: [Bước 3 – nội dung bên trong thư mục Mi Fitness](https://github.com/user-attachments/assets/148697a9-9228-4d03-985c-69d68e316a8b).
+
+### Bước 4 – Xác nhận quyền truy cập và chờ tool xử lý
+- Khi đã mở đúng thư mục Mi Fitness, nhấn **Mở** ở góc trên bên phải của bộ chọn iOS để xác nhận thư mục.
+- Quay lại tool và chờ trạng thái **Đang kết nối...**. Không thoát màn hình hoặc chọn lại thư mục khi tool vẫn đang xử lý.
+- Ảnh minh họa: [Bước 4 – tool đang kết nối](https://github.com/user-attachments/assets/4b72637c-4fd6-471c-a6af-cf544c47de6a).
+
+### Bước 5 – Xác nhận kết nối thành công
+- Khi hoàn tất, màn hình Đồng hồ hiển thị tên thiết bị (ví dụ **Xiaomi Smart Band 9 7E65**) cùng trạng thái **Đã kết nối**.
+- Các thông tin như pin, bộ nhớ hoặc phiên bản phần mềm chỉ hiển thị khi tool thực sự đọc được dữ liệu tương ứng.
+- Ảnh minh họa: [Bước 5 – màn hình đồng hồ đã kết nối](https://github.com/user-attachments/assets/54fd2cba-75da-46c6-b599-06833b7c7130).
+
+### Ghi chú kỹ thuật
+- Source hiện dùng iOS document picker để chọn một thư mục và lưu quyền truy cập dạng security-scoped bookmark.
+- Bộ đọc chấp nhận thư mục Mi Fitness gốc và tự tìm `VirtualDevice_registerList/manifest.sqlite` bên trong; dữ liệu được đọc cục bộ trên iPhone.
+- Không yêu cầu nhập hoặc gửi Auth Key lên máy chủ. Không chia sẻ Auth Key trong ảnh chụp màn hình, log hoặc tài liệu.
+- Nếu báo không tìm thấy manifest hoặc không đọc được khóa, kiểm tra đã chọn đúng **thư mục Mi Fitness gốc** và Mi Fitness đã được kết nối/khởi tạo dữ liệu trước đó.
+
+**Nguồn ảnh:** [Issue #1 – comment hướng dẫn 5 bước](https://github.com/Truongpink/mi-band/issues/1#issuecomment-7761938165). Nội dung thao tác được đối chiếu với ảnh và luồng `KeyLoader.load(from:)` / iOS folder picker trong source hiện tại.
+
 ## Giai đoạn 5 – Tùy chỉnh giao diện
 
 **Trạng thái:** IMPLEMENTED – MỘT PHẦN; CHƯA BUILD-VERIFIED / DEVICE-VERIFIED.
