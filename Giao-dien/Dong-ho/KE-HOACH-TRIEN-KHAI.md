@@ -26,7 +26,7 @@
 | 3 | Thông tin thiết bị và ứng dụng | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 4 | Tự động lấy Auth Key và xác thực từ Mi Fitness | IMPLEMENTED – CHỜ KIỂM CHỨNG |
 | 5 | Tùy chỉnh giao diện | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
-| 6 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
+| 6 | Thông tin và cảnh báo | **IMPLEMENTED – MỘT PHẦN; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED** |
 | 7 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
 
 **Tiến độ tổng thể:** Chưa tính phần trăm. Bảy giai đoạn có khối lượng và tiêu chí nghiệm thu khác nhau; không lấy tỷ lệ số giai đoạn hoàn thành làm phần trăm sản phẩm.
@@ -224,6 +224,12 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Gadgetbridge mô tả nhóm thiết lập Xiaomi protobuf có Wearing Mode (band/pebble/necklace) và vibration patterns ở mức experimental. Schema WearingMode không tương đương lựa chọn tay trái/tay phải trong ảnh tham chiếu. Không được dùng lệnh wearing mode để giả lập lựa chọn tay đeo.
 - Phản hồi 2/78 chưa được dùng: source hiện ghi rõ schema phản hồi chưa đủ tin cậy trên thiết bị mục tiêu. Không bật đọc/truyền trạng thái này chỉ dựa trên suy đoán.
 - Ảnh tham chiếu Giai đoạn 6 đã đọc: IMG_0449 (độ sáng), IMG_0450 (rung/cảnh báo), IMG_0451–IMG_0452 (hướng tay đeo).
+
+### Đã triển khai sau khi được duyệt (2026-12-16)
+- BluetoothCentral lưu serialNumber từ trường serial của phản hồi Xiaomi V2 type 2/subtype 2; reset serial cùng model/firmware khi khởi tạo lại giao thức.
+- Màn hình kết nối hiển thị Serial Number bên cạnh Model/Firmware; hiển thị phiên bản ứng dụng và build number từ Bundle Info.plist. Giá trị thiếu hiển thị “Chưa đọc/Chưa xác định”, không dựng dữ liệu.
+- Serial chỉ được giữ trong trạng thái runtime và hiển thị tại màn hình thiết bị; không thêm serial vào log hoặc tài liệu.
+- Chưa thêm điều khiển độ sáng/rung/tay đeo hoặc cảnh báo tốc độ/camera vì chưa có giao thức/nguồn dữ liệu đã xác minh.
 
 ### Đề xuất triển khai an toàn – chờ duyệt source
 1. Bổ sung serial number vào trạng thái BluetoothCentral và hiển thị trang thông tin thiết bị cùng phiên bản ứng dụng lấy từ Bundle; không ghi serial vào log.
