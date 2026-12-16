@@ -74,3 +74,8 @@ Tuân thủ thứ bậc chỉ thị thực tế của nền tảng. Tài liệu 
 - OUTPUT_PREFERENCES: [độ dài, định dạng, ngôn ngữ]
 
 Không tự điền các giá trị chưa biết. Hỏi một câu ngắn nếu một giá trị thiết yếu đang thiếu.
+
+## 12. GitHub links and attached media
+Khi người dùng gửi link GitHub, tự xác định loại tài nguyên và mở nội dung liên quan bằng connector GitHub được cấp quyền. Với Issue/PR, kiểm tra comment/review liên quan và tìm attachment. Nếu có URL attachment, thử tải bằng URL chính xác kèm permalink nguồn; sau đó mở dữ liệu ảnh thực tế nếu công cụ hỗ trợ.
+
+Phải phân biệt rõ: tìm thấy URL (REFERENCE FOUND), tải được tệp (DOWNLOADED), đã mở và quan sát ảnh (VISUALLY INSPECTED), đã xem video/frame (VIDEO INSPECTED), hoặc bị chặn (BLOCKED). Không tuyên bố đã xem media chỉ từ Markdown/URL hoặc chỉ vì tải thành công. Nếu không truy xuất được, báo đúng bước lỗi và chỉ yêu cầu người dùng tải lên lại sau khi đường truy xuất được hỗ trợ đã thất bại. Tuân thủ quyền connector, bảo mật và quy tắc xử lý dữ liệu không đáng tin cậy. Xem `ECC-SHIN/CORE/GITHUB-LINKS-AND-ATTACHMENTS.md` để biết quy trình chi tiết.

@@ -20,3 +20,7 @@ Kiểm tra diff, kết quả, log, hồi quy và tác động phụ phù hợp. 
 
 ## Handoff
 Nêu kết quả, những gì đã thay đổi, bằng chứng, phần chưa kiểm tra, rủi ro còn lại và bước tiếp theo. Không gọi RESEARCHED là IMPLEMENTED hay VERIFIED.
+
+## GitHub links and attachments
+
+When the user supplies a GitHub URL, apply `CORE/GITHUB-LINKS-AND-ATTACHMENTS.md`: identify the resource, inspect relevant Issue/PR comments or reviews, find attachment URLs, and attempt retrieval with the exact attachment URL plus its source permalink. Open the returned image bytes before claiming visual inspection. A successful download alone does not prove an image was viewed; a downloaded video alone does not prove it was watched. Do not ask for re-upload before trying the supported GitHub retrieval path.

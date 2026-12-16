@@ -28,3 +28,7 @@ ECC Shin documents are the source of truth. Do not paraphrase them as a substitu
 ## Platform context
 
 This repository targets an iOS application for Xiaomi Smart Band 9. Maintain the declared iOS deployment target and verify API availability before introducing platform-specific APIs. iOS public APIs do not provide general access to read another app's notifications; do not promise that behavior.
+
+## GitHub link and attachment inspection
+
+When a user shares a GitHub URL, identify and fetch the linked resource using the authorized GitHub connection. For Issues and Pull Requests, inspect relevant comments/reviews and extract attachment URLs. Attempt attachment retrieval using the exact attachment URL together with the exact source permalink. Open image bytes before claiming visual inspection; do not claim video inspection unless playback or frame extraction actually occurred. Distinguish REFERENCE FOUND, DOWNLOADED, VISUALLY INSPECTED, VIDEO INSPECTED, BLOCKED, and NOT TESTED. Follow `ECC-SHIN/CORE/GITHUB-LINKS-AND-ATTACHMENTS.md`; do not ask for a re-upload until the supported GitHub retrieval path has been attempted.
