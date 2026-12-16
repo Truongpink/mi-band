@@ -466,6 +466,8 @@ private struct WatchCustomizationScreen: View {
     @AppStorage("watch.customization.showETA") private var showETA = true
     @AppStorage("watch.customization.showSpeedAndLimit") private var showSpeedAndLimit = true
     @AppStorage("watch.customization.showCamera") private var showCamera = true
+    @AppStorage("watch.customization.positionOffsetX") private var positionOffsetX = 0.0
+    @AppStorage("watch.customization.positionOffsetY") private var positionOffsetY = 0.0
 
     @State private var selectedTab: WatchCustomizationTab = .text
 
@@ -508,7 +510,21 @@ private struct WatchCustomizationScreen: View {
                             turnScale: turnArrowScale,
                             distanceScale: distanceScale,
                             streetScale: streetScale,
-                            clockScale: clockScale
+                            clockScale: clockScale,
+                    mapQuality: mapQuality,
+                    mapZoom: mapZoom,
+                    etaScale: etaScale,
+                    backgroundScale: backgroundScale,
+                    speedScale: speedScale,
+                    speedLimitScale: speedLimitScale,
+                    cameraScale: cameraScale,
+                    positionScale: positionScale,
+                    showCurrentTime: showCurrentTime,
+                    showETA: showETA,
+                    showSpeedAndLimit: showSpeedAndLimit,
+                    showCamera: showCamera,
+                    positionOffsetX: $positionOffsetX,
+                    positionOffsetY: $positionOffsetY
                         )
                         .frame(width: 150, height: 370)
 
@@ -598,7 +614,21 @@ private struct WatchCustomizationScreen: View {
                     turnScale: turnArrowScale,
                     distanceScale: distanceScale,
                     streetScale: streetScale,
-                    clockScale: clockScale
+                    clockScale: clockScale,
+                    mapQuality: mapQuality,
+                    mapZoom: mapZoom,
+                    etaScale: etaScale,
+                    backgroundScale: backgroundScale,
+                    speedScale: speedScale,
+                    speedLimitScale: speedLimitScale,
+                    cameraScale: cameraScale,
+                    positionScale: positionScale,
+                    showCurrentTime: showCurrentTime,
+                    showETA: showETA,
+                    showSpeedAndLimit: showSpeedAndLimit,
+                    showCamera: showCamera,
+                    positionOffsetX: $positionOffsetX,
+                    positionOffsetY: $positionOffsetY
                 )
                 .frame(height: 250)
                 .padding(.horizontal, 80)
@@ -666,7 +696,21 @@ private struct WatchCustomizationScreen: View {
                     turnScale: turnArrowScale,
                     distanceScale: distanceScale,
                     streetScale: streetScale,
-                    clockScale: clockScale
+                    clockScale: clockScale,
+                    mapQuality: mapQuality,
+                    mapZoom: mapZoom,
+                    etaScale: etaScale,
+                    backgroundScale: backgroundScale,
+                    speedScale: speedScale,
+                    speedLimitScale: speedLimitScale,
+                    cameraScale: cameraScale,
+                    positionScale: positionScale,
+                    showCurrentTime: showCurrentTime,
+                    showETA: showETA,
+                    showSpeedAndLimit: showSpeedAndLimit,
+                    showCamera: showCamera,
+                    positionOffsetX: $positionOffsetX,
+                    positionOffsetY: $positionOffsetY
                 )
                 .frame(height: 250)
                 .padding(.horizontal, 80)
@@ -700,7 +744,21 @@ private struct WatchCustomizationScreen: View {
                     turnScale: turnArrowScale,
                     distanceScale: distanceScale,
                     streetScale: streetScale,
-                    clockScale: clockScale
+                    clockScale: clockScale,
+                    mapQuality: mapQuality,
+                    mapZoom: mapZoom,
+                    etaScale: etaScale,
+                    backgroundScale: backgroundScale,
+                    speedScale: speedScale,
+                    speedLimitScale: speedLimitScale,
+                    cameraScale: cameraScale,
+                    positionScale: positionScale,
+                    showCurrentTime: showCurrentTime,
+                    showETA: showETA,
+                    showSpeedAndLimit: showSpeedAndLimit,
+                    showCamera: showCamera,
+                    positionOffsetX: $positionOffsetX,
+                    positionOffsetY: $positionOffsetY
                 )
                 .frame(height: 250)
                 .padding(.horizontal, 80)
@@ -734,12 +792,26 @@ private struct WatchCustomizationScreen: View {
                     turnScale: turnArrowScale,
                     distanceScale: distanceScale,
                     streetScale: streetScale,
-                    clockScale: clockScale
+                    clockScale: clockScale,
+                    mapQuality: mapQuality,
+                    mapZoom: mapZoom,
+                    etaScale: etaScale,
+                    backgroundScale: backgroundScale,
+                    speedScale: speedScale,
+                    speedLimitScale: speedLimitScale,
+                    cameraScale: cameraScale,
+                    positionScale: positionScale,
+                    showCurrentTime: showCurrentTime,
+                    showETA: showETA,
+                    showSpeedAndLimit: showSpeedAndLimit,
+                    showCamera: showCamera,
+                    positionOffsetX: $positionOffsetX,
+                    positionOffsetY: $positionOffsetY
                 )
                 .frame(height: 260)
                 .padding(.horizontal, 90)
 
-                Text("Chọn thành phần và điều chỉnh kích thước. Các thay đổi được lưu tự động.")
+                Text("Điều chỉnh kích thước bằng thanh trượt hoặc kéo trực tiếp nội dung trên bản xem trước để đổi vị trí. Các thay đổi được lưu tự động.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -861,6 +933,12 @@ private struct WatchCustomizationScreen: View {
         cameraScale = 1.0
         clockScale = 1.75
         positionScale = 1.0
+        showCurrentTime = true
+        showETA = true
+        showSpeedAndLimit = true
+        showCamera = true
+        positionOffsetX = 0
+        positionOffsetY = 0
     }
 }
 
@@ -873,6 +951,37 @@ private struct WatchCustomizationPreview: View {
     let distanceScale: Double
     let streetScale: Double
     let clockScale: Double
+    let mapQuality: String
+    let mapZoom: String
+    let etaScale: Double
+    let backgroundScale: Double
+    let speedScale: Double
+    let speedLimitScale: Double
+    let cameraScale: Double
+    let positionScale: Double
+    let showCurrentTime: Bool
+    let showETA: Bool
+    let showSpeedAndLimit: Bool
+    let showCamera: Bool
+    @Binding var positionOffsetX: Double
+    @Binding var positionOffsetY: Double
+    @GestureState private var dragTranslation: CGSize = .zero
+
+    private var mapLineWidth: CGFloat {
+        switch mapQuality {
+        case "Tiết kiệm": return 3
+        case "Cân bằng": return 4
+        default: return 5
+        }
+    }
+
+    private var mapZoomFactor: CGFloat {
+        switch mapZoom {
+        case "Rộng": return 0.82
+        case "Chuẩn": return 0.92
+        default: return 1.0
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -884,24 +993,29 @@ private struct WatchCustomizationPreview: View {
                 if tab == .map {
                     GeometryReader { map in
                         Path { path in
-                            path.move(to: CGPoint(x: map.size.width * 0.5, y: map.size.height * 0.95))
-                            path.addLine(to: CGPoint(x: map.size.width * 0.5, y: map.size.height * 0.48))
-                            path.addLine(to: CGPoint(x: map.size.width * 0.28, y: map.size.height * 0.48))
+                            let centerX = map.size.width * 0.5
+                            let bendY = map.size.height * (0.48 + (1 - mapZoomFactor) * 0.18)
+                            path.move(to: CGPoint(x: centerX, y: map.size.height * 0.95))
+                            path.addLine(to: CGPoint(x: centerX, y: bendY))
+                            path.addLine(to: CGPoint(x: map.size.width * (0.28 + (1 - mapZoomFactor) * 0.18), y: bendY))
                         }
-                        .stroke(routeColor, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                        Circle().fill(.white).frame(width: 24, height: 24)
-                            .overlay(Image(systemName: locationIcon).font(.system(size: 12)).foregroundStyle(.blue))
+                        .stroke(routeColor, style: StrokeStyle(lineWidth: mapLineWidth, lineCap: .round, lineJoin: .round))
+                        Circle().fill(.white)
+                            .frame(width: 24 * positionScale, height: 24 * positionScale)
+                            .overlay(Image(systemName: locationIcon).font(.system(size: 12 * positionScale)).foregroundStyle(.blue))
                             .position(x: map.size.width * 0.5, y: map.size.height * 0.68)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 34))
                 }
 
                 VStack(spacing: 5) {
-                    Text("10:24")
-                        .font(.system(size: max(9, 10 * clockScale), weight: .bold))
-                        .foregroundStyle(.white)
-                    Spacer(minLength: 6)
-                    Image(systemName: tab == .map ? "arrow.turn.up.left" : "arrow.turn.up.left")
+                    if showCurrentTime {
+                        Text("10:24")
+                            .font(.system(size: max(9, 10 * clockScale), weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.turn.up.left")
                         .font(.system(size: max(24, 34 * turnScale), weight: .bold))
                         .foregroundStyle(turnColor)
                         .minimumScaleFactor(0.6)
@@ -916,17 +1030,47 @@ private struct WatchCustomizationPreview: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Spacer(minLength: 4)
-                    Text("2.4 km · Đến 10:31")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
+                    if showSpeedAndLimit {
+                        HStack(spacing: 4) {
+                            Text("32").font(.system(size: max(8, 10 * speedScale), weight: .bold))
+                            Text("50")
+                                .font(.system(size: max(8, 10 * speedLimitScale), weight: .bold))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 2)
+                                .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+                        }
+                        .foregroundStyle(.white)
+                    }
+                    if showCamera {
+                        Image(systemName: "video.fill")
+                            .font(.system(size: max(8, 10 * cameraScale), weight: .semibold))
+                            .foregroundStyle(.orange)
+                    }
+                    if showETA {
+                        Text("2.4 km · Đến 10:31")
+                            .font(.system(size: max(7, 8 * etaScale), weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
                 }
                 .padding(.vertical, 18)
                 .padding(.horizontal, 8)
+                .background {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.white.opacity(min(0.18, max(0.02, backgroundScale * 0.12))))
+                }
+                .offset(x: positionOffsetX + dragTranslation.width, y: positionOffsetY + dragTranslation.height)
+                .gesture(
+                    DragGesture()
+                        .updating($dragTranslation) { value, state, _ in state = value.translation }
+                        .onEnded { value in
+                            positionOffsetX = min(45, max(-45, positionOffsetX + value.translation.width))
+                            positionOffsetY = min(70, max(-70, positionOffsetY + value.translation.height))
+                        }
+                )
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipShape(RoundedRectangle(cornerRadius: 38))
         }
-        .accessibilityLabel("Bản xem trước giao diện trên vòng")
+        .accessibilityLabel("Bản xem trước giao diện trên vòng. Kéo nội dung để điều chỉnh vị trí.")
     }
 }
