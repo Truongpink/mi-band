@@ -77,12 +77,32 @@ Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu g
 
 ## Giai đoạn 3 – Thông tin thiết bị và ứng dụng
 
-**Trạng thái:** CHƯA BẮT ĐẦU.
+**Trạng thái:** IMPLEMENTED – MỘT PHẦN; CHƯA BUILD-VERIFIED / DEVICE-VERIFIED.
 
 ### Phạm vi
 - Thông tin đồng hồ.
 - Danh sách ứng dụng trên đồng hồ.
 - Quản lý ứng dụng và phần mềm liên quan.
+
+### Đã triển khai
+- Sau khi Xiaomi V2 xác thực thành công, ứng dụng gửi yêu cầu đọc thông tin thiết bị `Command{type: 2, subtype: 2}`.
+- Giải mã model và firmware bằng parser `MiAuth.deviceInfo` đã có trong source.
+- Hiển thị model và firmware nhận từ phản hồi thực tế trên màn hình tổng quan và màn hình kết nối.
+- Reset thông tin khi phiên BLE được khởi tạo lại để không giữ dữ liệu của thiết bị/phiên trước.
+- Không hiển thị serial đầy đủ, không ghi Auth Key hoặc dữ liệu nhạy cảm vào log/tài liệu.
+
+### Chưa triển khai / BLOCKED
+- Lệnh `2/29` được tài liệu reverse-engineering ghi nhận là danh sách ứng dụng đã cài (app sort), nhưng schema payload/phản hồi và kết quả thử nghiệm tương thích với Xiaomi Smart Band 9 chưa được xác minh đủ để giải mã an toàn.
+- Chưa gửi lệnh `2/29`, chưa có danh sách ứng dụng thực tế và chưa triển khai thao tác quản lý/cài/xóa/sắp xếp ứng dụng.
+- Không giả lập danh sách ứng dụng hoặc trạng thái quản lý.
+
+### Kiểm chứng
+- Source review: đã xác nhận parser `deviceInfo` và hàm tạo lệnh `systemGet(2)` tồn tại trong `XiaomiV2Protocol.swift`; cập nhật luồng sau xác thực để gọi và nhận phản hồi.
+- External protocol reference: ProbeWatch ghi nhận `2/2` trả serial/firmware/model; `2/29` là lệnh danh sách ứng dụng nhưng chưa có kết quả xác nhận trong tài liệu thử nghiệm. Gadgetbridge ghi nhận hỗ trợ đọc thông tin thiết bị trên nhóm Xiaomi protobuf. Các nguồn này không thay thế kiểm thử trên vòng của Shin.
+- Build: NOT TESTED.
+- iPhone/Band runtime: NOT TESTED.
+- BLE response thực tế: NOT TESTED.
+- Danh sách ứng dụng: BLOCKED – thiếu schema/fixture hoặc capture phản hồi đã xác minh.
 
 ### Tiêu chí hoàn thành
 - Xác định được nguồn dữ liệu và giao thức thực tế cho từng thông tin.
