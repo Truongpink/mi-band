@@ -229,3 +229,199 @@ private final class FolderPickerPresenterController: UIViewController {
         action?()
     }
 }
+
+
+// MARK: - Watch overview (Phase 2)
+
+struct WatchOverviewScreen: View {
+    @ObservedObject var bluetooth: BluetoothCentral
+    @State private var showConnectionSheet = false
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .center) {
+                        Text("Đồng hồ")
+                            .font(.system(size: 34, weight: .bold))
+                        Spacer(minLength: 8)
+                        HStack(spacing: 8) {
+                            Image(systemName: "watchface.applewatch.case")
+                                .font(.headline)
+                            Text("Bands")
+                                .font(.headline)
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.bold))
+                        }
+                        .foregroundStyle(.blue)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(.white, in: Capsule())
+                    }
+
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(bluetooth.connectedName ?? "Xiaomi Smart Band 9")
+                            .font(.system(size: 20, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 8)
+                        Label(
+                            bluetooth.connectedName == nil ? "Chưa kết nối" : "Đã kết nối",
+                            systemImage: bluetooth.connectedName == nil ? "ellipsis.circle" : "checkmark.circle.fill"
+                        )
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(bluetooth.connectedName == nil ? .secondary : .green)
+                        .fixedSize()
+                    }
+
+                    HStack(alignment: .top, spacing: 12) {
+                        BandOverviewPreview()
+                            .frame(width: 112, height: 248)
+
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            OverviewMetricCard(
+                                title: "Pin",
+                                value: bluetooth.batteryLevel.map { "\\($0)%" } ?? "Chưa đọc",
+                                symbol: "battery.100",
+                                tint: .green
+                            )
+                            OverviewMetricCard(
+                                title: "Tùy chỉnh",
+                                value: "Chưa triển khai",
+                                symbol: "paintbrush.pointed.fill",
+                                tint: .orange
+                            )
+                            OverviewMetricCard(
+                                title: "Ứng dụng",
+                                value: "Chưa triển khai",
+                                symbol: "square.grid.2x2.fill",
+                                tint: .blue
+                            )
+                            OverviewMetricCard(
+                                title: "Bộ nhớ",
+                                value: "Chưa đọc",
+                                symbol: "externaldrive.fill",
+                                tint: .purple
+                            )
+                        }
+                    }
+
+                    HStack(spacing: 14) {
+                        Image(systemName: "gearshape.fill")
+                            .font(.title2)
+                            .foregroundStyle(.white)
+                            .frame(width: 54, height: 54)
+                            .background(.gray, in: Circle())
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Phần mềm")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text("Chưa đọc phiên bản từ đồng hồ")
+                                .font(.headline)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24))
+
+                    Button {
+                        showConnectionSheet = true
+                    } label: {
+                        Label("Hướng dẫn kết nối", systemImage: "questionmark.circle")
+                            .font(.headline)
+                            .foregroundStyle(.blue)
+                            .frame(maxWidth: .infinity, minHeight: 68)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Text(bluetooth.connectionNote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .sheet(isPresented: $showConnectionSheet) {
+            DeviceScreen(bluetooth: bluetooth)
+        }
+    }
+}
+
+private struct BandOverviewPreview: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 42)
+                .fill(Color.black)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 42)
+                        .stroke(Color(white: 0.28), lineWidth: 3)
+                }
+
+            VStack(spacing: 10) {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(context.date, format: .dateTime.hour().minute())
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "applewatch")
+                    .font(.system(size: 42, weight: .light))
+                    .foregroundStyle(.white.opacity(0.9))
+                Text("Mi Band 9")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Xiaomi")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.65))
+                Spacer(minLength: 4)
+            }
+            .padding(.vertical, 24)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Minh họa Xiaomi Smart Band 9")
+    }
+}
+
+private struct OverviewMetricCard: View {
+    let title: String
+    let value: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(tint, in: Circle())
+
+            Spacer(minLength: 4)
+
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 24))
+    }
+}
