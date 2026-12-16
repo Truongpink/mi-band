@@ -8,8 +8,8 @@ struct ContentView: View {
         TabView {
             NavigationScreen(viewModel: navigation, bluetooth: bluetooth)
                 .tabItem { Label("Dẫn đường", systemImage: "map") }
-            DeviceScreen(bluetooth: bluetooth)
-                .tabItem { Label("Thiết bị", systemImage: "applewatch") }
+            WatchOverviewScreen(bluetooth: bluetooth)
+                .tabItem { Label("Đồng hồ", systemImage: "applewatch") }
             SettingsScreen()
                 .tabItem { Label("Cài đặt", systemImage: "gearshape") }
         }
