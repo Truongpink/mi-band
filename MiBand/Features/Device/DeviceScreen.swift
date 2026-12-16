@@ -44,6 +44,16 @@ struct DeviceScreen: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+
+                NavigationLink {
+                    WatchBluetoothTestScreen()
+                } label: {
+                    Label("Mở tool kiểm tra Bluetooth thực tế", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.bordered)
+
                 Spacer(minLength: 0)
             }
             .padding(24)
