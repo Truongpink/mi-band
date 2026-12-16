@@ -350,6 +350,7 @@ struct WatchOverviewScreen: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.light)
+        .environment(\.colorScheme, .light)
         .sheet(isPresented: $showConnectionSheet) {
             DeviceScreen(bluetooth: bluetooth)
         }
