@@ -27,6 +27,7 @@ final class WatchBluetoothTestService: NSObject, ObservableObject {
     @Published private(set) var isScanning = false
     @Published private(set) var devices: [WatchBLECandidate] = []
     @Published private(set) var isConnected = false
+    @Published private(set) var connectingIdentifier: UUID?
     @Published private(set) var connectedName: String?
     @Published private(set) var connectedIdentifier: String?
     @Published private(set) var connectedRSSI: Int?
@@ -77,7 +78,13 @@ final class WatchBluetoothTestService: NSObject, ObservableObject {
             return
         }
 
+        guard !isConnected, connectingIdentifier == nil else {
+            connectionStatus = "Đang có một yêu cầu kết nối hoặc thiết bị đã kết nối."
+            return
+        }
+
         stopScan()
+        connectingIdentifier = candidate.id
         services.removeAll()
         characteristics.removeAll()
         batteryLevel = nil
@@ -184,6 +191,7 @@ extension WatchBluetoothTestService: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        connectingIdentifier = nil
         activePeripheral = peripheral
         peripheral.delegate = self
         isConnected = true
@@ -196,6 +204,7 @@ extension WatchBluetoothTestService: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        connectingIdentifier = nil
         isConnected = false
         connectionStatus = "Kết nối thất bại: \(error?.localizedDescription ?? "không rõ nguyên nhân")."
         gattStatus = "Chưa khám phá được GATT."
@@ -205,6 +214,7 @@ extension WatchBluetoothTestService: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard activePeripheral?.identifier == peripheral.identifier else { return }
         activePeripheral = nil
+        connectingIdentifier = nil
         isConnected = false
         batteryLevel = nil
         batteryStatus = "Đã ngắt kết nối; không còn dữ liệu pin trực tiếp."
@@ -344,29 +354,43 @@ struct WatchBluetoothTestScreen: View {
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             ForEach(tester.devices) { device in
-                                Button {
-                                    tester.connect(device)
-                                } label: {
-                                    HStack(alignment: .center) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(device.name)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                            Text(device.id.uuidString)
-                                                .font(.caption2.monospaced())
-                                                .foregroundStyle(.secondary)
-                                                .textSelection(.enabled)
-                                            Text("RSSI: \(device.rssi.map { String($0) } ?? "Không có") dBm")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "link")
-                                            .foregroundStyle(.blue)
+                                HStack(alignment: .center, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(device.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                        Text(device.id.uuidString)
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .textSelection(.enabled)
+                                        Text("RSSI: \(device.rssi.map { String($0) } ?? "Không có") dBm")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
-                                    .contentShape(Rectangle())
+                                    Spacer(minLength: 8)
+                                    Button {
+                                        tester.connect(device)
+                                    } label: {
+                                        Group {
+                                            if tester.connectingIdentifier == device.id {
+                                                ProgressView()
+                                                    .frame(width: 44, height: 44)
+                                            } else if tester.isConnected && tester.connectedIdentifier == device.id.uuidString {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.title2)
+                                                    .frame(width: 44, height: 44)
+                                            } else {
+                                                Image(systemName: "link")
+                                                    .font(.title2)
+                                                    .frame(width: 44, height: 44)
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(.blue)
+                                    .disabled(tester.connectingIdentifier != nil || tester.isConnected)
+                                    .accessibilityLabel(tester.connectingIdentifier == device.id ? "Đang kết nối với \(device.name)" : "Kết nối với \(device.name)")
                                 }
-                                .buttonStyle(.plain)
                                 Divider()
                             }
                         }
