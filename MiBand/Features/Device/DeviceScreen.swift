@@ -366,11 +366,13 @@ struct WatchOverviewScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .toolbar(.hidden, for: .navigationBar)
         }
+        .preferredColorScheme(.light)
         .sheet(isPresented: $showConnectionSheet) {
             DeviceScreen(bluetooth: bluetooth)
         }
         .sheet(isPresented: $showCustomizationSheet) {
             WatchCustomizationScreen(deviceName: bluetooth.deviceModel ?? bluetooth.connectedName ?? "Xiaomi Smart Band 9")
+                .preferredColorScheme(.light)
         }
     }
 }
@@ -606,6 +608,7 @@ private struct WatchCustomizationScreen: View {
             }
         }
         .tint(.blue)
+        .preferredColorScheme(.light)
     }
 
     private var mapSettingsScreen: some View {
