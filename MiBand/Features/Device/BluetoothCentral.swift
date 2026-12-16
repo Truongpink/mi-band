@@ -52,6 +52,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private var isAuthenticating = false
     private var pendingNavigation: (title: String, body: String)?
     private var isNavigationConnectionRequested = false
+    private var pendingImportedKey: BandKey?
+    private var activeDeviceName: String?
 
     override init() {
         super.init()
@@ -92,9 +94,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
         isNavigationConnectionRequested = false
         UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
         activePeripheral = peripheral
+        activeDeviceName = candidate.name
         connectedName = nil
         peripheral.delegate = self
         loadSavedAuthKey()
+        if authKey == nil { applyBestImportedKeyIfPossible() }
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
 
@@ -141,7 +145,18 @@ final class BluetoothCentral: NSObject, ObservableObject {
         keyImportStatus = "Đã nhận thư mục ‘\(url.lastPathComponent)’. Đang đọc dữ liệu.\(bookmarkNote)"
         do {
             importedKeys = try KeyLoader.load(from: url)
-            keyImportStatus = "Đọc thư mục thành công: tìm thấy \(importedKeys.count) khóa.\(bookmarkNote)"
+            if importedKeys.count == 1 {
+                pendingImportedKey = importedKeys[0]
+                keyImportStatus = "Đọc thư mục thành công: tìm thấy 1 khóa. MiBand sẽ tự áp dụng cho vòng đã chọn hoặc lần kết nối tiếp theo.\(bookmarkNote)"
+                applyBestImportedKeyIfPossible()
+            } else if importedKeys.count > 1 {
+                pendingImportedKey = nil
+                keyImportStatus = "Đọc thư mục thành công: tìm thấy \(importedKeys.count) khóa. MiBand sẽ tự khớp tên thiết bị; nếu không đủ chính xác, hãy chọn đúng vòng trong danh sách.\(bookmarkNote)"
+                applyBestImportedKeyIfPossible()
+            } else {
+                pendingImportedKey = nil
+                keyImportStatus = "Đã đọc thư mục nhưng không tìm thấy khóa hợp lệ.\(bookmarkNote)"
+            }
         } catch {
             importedKeys = []
             keyImportStatus = "Đã nhận URL ‘\(url.lastPathComponent)’ nhưng đọc dữ liệu thất bại: \(error.localizedDescription).\(bookmarkNote)"
@@ -185,9 +200,42 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     func useImportedKey(_ candidate: BandKey) {
+        pendingImportedKey = candidate
+        guard activePeripheral != nil else {
+            authStatus = "Đã chọn khóa từ Mi Fitness cho \(candidate.name). Hãy kết nối vòng để tự xác thực."
+            return
+        }
         authKeyInput = candidate.hex
-        authStatus = "Đã chọn khóa cho \(candidate.name) (\(candidate.masked))."
+        authStatus = "Đang lưu khóa Mi Fitness cho thiết bị đã chọn…"
         saveAuthKeyAndAuthenticate()
+        if authKey != nil { pendingImportedKey = nil }
+    }
+
+    /// Prefer a single imported key. With multiple devices, auto-select only an exact normalized
+    /// name match; CoreBluetooth does not expose the BLE MAC address for safe MAC-based matching.
+    private func applyBestImportedKeyIfPossible() {
+        guard authKey == nil, activePeripheral != nil else { return }
+        if let pendingImportedKey {
+            useImportedKey(pendingImportedKey)
+            return
+        }
+        if importedKeys.count == 1 {
+            useImportedKey(importedKeys[0])
+            return
+        }
+        let deviceName = activePeripheral?.name ?? activeDeviceName ?? connectedName ?? ""
+        let normalizedName = Self.normalizedDeviceName(deviceName)
+        guard !normalizedName.isEmpty else { return }
+        let matches = importedKeys.filter { Self.normalizedDeviceName($0.name) == normalizedName }
+        if matches.count == 1 {
+            useImportedKey(matches[0])
+        } else if importedKeys.count > 1 {
+            authStatus = "Mi Fitness có \(importedKeys.count) khóa. Không có tên thiết bị khớp duy nhất; hãy chọn đúng thiết bị trong danh sách khóa."
+        }
+    }
+
+    private static func normalizedDeviceName(_ value: String) -> String {
+        value.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
     func saveAuthKeyAndAuthenticate() {
@@ -570,9 +618,11 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
               let peripheral = peripherals.first else { return }
         activePeripheral = peripheral
+        activeDeviceName = peripheral.name
         peripheral.delegate = self
         connectedName = peripheral.name
         loadSavedAuthKey()
+        if authKey == nil { applyBestImportedKeyIfPossible() }
         if peripheral.state == .connected {
             peripheral.discoverServices([Self.xiaomiService])
         }
@@ -585,9 +635,11 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         activePeripheral = peripheral
+        activeDeviceName = peripheral.name
         if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
+        if authKey == nil { applyBestImportedKeyIfPossible() }
         connectionNote = "Đã kết nối BLE riêng của MiBand. Đang đọc dịch vụ FE95…"
         peripheral.discoverServices([Self.xiaomiService])
     }
@@ -606,6 +658,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         if activePeripheral?.identifier == peripheral.identifier {
             activePeripheral = nil
+            activeDeviceName = nil
             connectedName = nil
         }
         resetProtocol()
