@@ -101,7 +101,4 @@ final class MiFitnessFolderStore: ObservableObject {
         folderURL = nil
     }
 
-    deinit {
-        if hasActiveAccess { folderURL?.stopAccessingSecurityScopedResource() }
-    }
 }
