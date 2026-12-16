@@ -77,10 +77,10 @@ private struct SettingsScreen: View {
                 }
                 Section("Trạng thái phát triển") {
                     Label("MapKit, tiến trình tuyến đường và tự tính lại: đã tích hợp mã, chờ thử", systemImage: "map")
-                    Label("BLE V2 FE95 và tự kết nối cục bộ: đã tích hợp mã, chờ thử", systemImage: "dot.radiowaves.left.and.right")
-                    Label("Xác thực Xiaomi và Auth Key Keychain: đã tích hợp mã, chờ thử", systemImage: "lock")
+                    Label("Tab Đồng hồ: chọn và lưu quyền thư mục Mi Fitness, chờ kiểm thử", systemImage: "folder")
+                    Label("Bluetooth trong luồng Dẫn đường: giữ nguyên, xử lý ở giai đoạn sau", systemImage: "dot.radiowaves.left.and.right")
                     Label("Gửi chỉ dẫn theo mốc rẽ: đã tích hợp mã, chờ thử", systemImage: "arrow.up.circle")
-                    Label("Vị trí nền và BLE nền: đã khai báo, cần kiểm thử iPhone", systemImage: "location")
+                    Label("Vị trí nền và cấu hình Bluetooth: còn phục vụ luồng Dẫn đường, cần kiểm thử iPhone", systemImage: "location")
                     Label("RPK điều hướng thường trực: chưa triển khai", systemImage: "app")
                 }
                 Section("Lưu ý iOS") {
