@@ -3,107 +3,58 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct DeviceScreen: View {
-    @ObservedObject var bluetooth: BluetoothCentral
-    @State private var showKeyFolderPicker = false
+    @ObservedObject var folderStore: MiFitnessFolderStore
+    @State private var showFolderPicker = false
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Bluetooth") {
-                    Text(bluetooth.stateText)
-                    Button {
-                        bluetooth.isScanning ? bluetooth.stopScan() : bluetooth.startScan()
+            VStack(spacing: 20) {
+                Image(systemName: folderStore.hasSelectedFolder ? "folder.badge.gearshape" : "folder")
+                    .font(.system(size: 52, weight: .light))
+                    .foregroundStyle(.blue)
+                Text(folderStore.hasSelectedFolder ? "Thư mục Mi Fitness" : "Chọn thư mục Mi Fitness")
+                    .font(.title2.weight(.bold))
+                Text(folderStore.folderStatus)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                if let name = folderStore.folderName {
+                    Label(name, systemImage: "folder.fill")
+                        .font(.subheadline.weight(.medium))
+                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                }
+                Button {
+                    showFolderPicker = true
+                } label: {
+                    Label(folderStore.hasSelectedFolder ? "Chọn lại thư mục" : "Chọn thư mục Mi Fitness", systemImage: "folder")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                }
+                .buttonStyle(.borderedProminent)
+                if folderStore.hasSelectedFolder {
+                    Button(role: .destructive) {
+                        folderStore.forgetFolder()
                     } label: {
-                        Label(
-                            bluetooth.isScanning ? "Dừng tìm kiếm" : "Tìm thiết bị Xiaomi",
-                            systemImage: bluetooth.isScanning ? "stop.circle" : "dot.radiowaves.left.and.right"
-                        )
+                        Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
                 }
-                Section("Thiết bị tìm thấy") {
-                    if bluetooth.devices.isEmpty {
-                        Text("Chưa tìm thấy thiết bị FE95. Hãy bật Bluetooth và để vòng gần iPhone. iOS có thể mở kết nối cục bộ tới vòng đang được Mi Fitness kết nối; hoạt động đồng thời vẫn phụ thuộc firmware của vòng.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(bluetooth.devices) { device in
-                            Button {
-                                bluetooth.connect(device)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(device.name).foregroundStyle(.primary)
-                                        Text(device.id.uuidString).font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text(device.rssi.map { "\($0) dBm" } ?? "Đã kết nối iOS")
-                                        .font(.caption.monospacedDigit())
-                                }
-                            }
-                        }
-                    }
-                }
-                Section("Kết nối Mi Fitness") {
-                    Text("1. Kết nối vòng với Mi Fitness trước. 2. Nhấn bên dưới và chọn thư mục Mi Fitness gốc trong ứng dụng Tệp. 3. Nhấn Mở. MiBand tự đọc dữ liệu và xác thực bảo mật; không cần nhập mã.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Button {
-                        bluetooth.reportKeyImportEvent("Đang chờ iOS xác nhận thư mục. Chọn thư mục Mi Fitness gốc rồi nhấn Mở.")
-                        showKeyFolderPicker = true
-                    } label: {
-                        Label("Chọn thư mục Mi Fitness", systemImage: "folder")
-                    }
-                    Text(bluetooth.keyImportStatus)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Trạng thái kết nối") {
-                    Text(bluetooth.authStatus)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if let battery = bluetooth.batteryLevel {
-                        LabeledContent("Pin vòng", value: "\(battery)%")
-                    }
-                    Text("Sau lần thiết lập đầu tiên, MiBand tự nạp thông tin bảo mật đã lưu trên iPhone khi kết nối lại.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Thông tin thiết bị") {
-                    LabeledContent("Model", value: bluetooth.deviceModel ?? "Chưa đọc")
-                    LabeledContent("Serial Number", value: bluetooth.serialNumber ?? "Chưa đọc")
-                    LabeledContent("Firmware", value: bluetooth.firmwareVersion ?? "Chưa đọc")
-                    LabeledContent(
-                        "Phiên bản ứng dụng",
-                        value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Chưa xác định") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"))"
-                    )
-                    Text(bluetooth.deviceInfoNote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Trạng thái kết nối") {
-                    Text(bluetooth.connectionNote)
-                    Text(bluetooth.channelNote)
-                    Text("Xác thực và đọc pin mới là bước kiểm tra giao thức ban đầu. Chức năng cài RPK và màn hình điều hướng thường trực của BandNav chưa được triển khai.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Việc chọn thư mục chỉ cấp quyền đọc dữ liệu Mi Fitness. Ứng dụng chưa xác minh kết nối trực tiếp với đồng hồ.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: 0)
             }
-            .navigationTitle("Thiết bị")
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("Kết nối đồng hồ")
+            .navigationBarTitleDisplayMode(.inline)
             .background {
                 MiFitnessFolderPickerLauncher(
-                    isPresented: $showKeyFolderPicker,
-                    onPick: { url in
-                        bluetooth.importMiFitnessFolder(from: url)
-                    },
-                    onSelectionReceived: { count, url in
-                        if let url {
-                            bluetooth.reportKeyImportEvent("Delegate iOS đã chạy: nhận \(count) URL, thư mục ‘\(url.lastPathComponent)’. Đang đóng bộ chọn…")
-                        } else {
-                            bluetooth.reportKeyImportEvent("Delegate iOS đã chạy nhưng số URL nhận được là \(count), không phải 1.")
-                        }
-                    },
-                    onCancel: {
-                        bluetooth.reportKeyImportError("Anh chưa chọn thư mục Mi Fitness.")
-                    }
+                    isPresented: $showFolderPicker,
+                    onPick: { folderStore.selectFolder($0) }
                 )
                 .frame(width: 0, height: 0)
             }
@@ -111,17 +62,11 @@ struct DeviceScreen: View {
     }
 }
 
-/// Presents Apple's directory picker modally from a real UIKit presenter.
-/// The selected URL grants recursive, security-scoped access to the chosen folder.
 private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
-    let onSelectionReceived: (Int, URL?) -> Void
-    let onCancel: () -> Void
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIViewController(context: Context) -> FolderPickerPresenterController {
         FolderPickerPresenterController()
@@ -141,16 +86,11 @@ private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
         var parent: MiFitnessFolderPickerLauncher
         weak var presenter: FolderPickerPresenterController?
 
-        init(_ parent: MiFitnessFolderPickerLauncher) {
-            self.parent = parent
-        }
+        init(_ parent: MiFitnessFolderPickerLauncher) { self.parent = parent }
 
         func presentPicker() {
             guard let presenter, presenter.presentedViewController == nil else { return }
-            let picker = UIDocumentPickerViewController(
-                forOpeningContentTypes: [.folder],
-                asCopy: false
-            )
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
             picker.delegate = self
             picker.allowsMultipleSelection = false
             presenter.present(picker, animated: true)
@@ -158,15 +98,10 @@ private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             let selectedURL = urls.count == 1 ? urls.first : nil
-            parent.onSelectionReceived(urls.count, selectedURL)
             parent.isPresented = false
             controller.dismiss(animated: true) { [weak self] in
                 self?.presenter?.folderPickerDidFinish()
-                if let selectedURL {
-                    self?.parent.onPick(selectedURL)
-                } else {
-                    self?.parent.onCancel()
-                }
+                if let selectedURL { self?.parent.onPick(selectedURL) }
             }
         }
 
@@ -174,7 +109,6 @@ private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
             parent.isPresented = false
             controller.dismiss(animated: true) { [weak self] in
                 self?.presenter?.folderPickerDidFinish()
-                self?.parent.onCancel()
             }
         }
     }
@@ -209,9 +143,7 @@ private final class FolderPickerPresenterController: UIViewController {
     }
 
     private func presentWhenReady() {
-        guard hasPendingPresentation,
-              viewIfLoaded?.window != nil,
-              presentedViewController == nil else { return }
+        guard hasPendingPresentation, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
         let action = presentationAction
         hasPendingPresentation = false
         presentationAction = nil
@@ -219,11 +151,10 @@ private final class FolderPickerPresenterController: UIViewController {
     }
 }
 
-
-// MARK: - Watch overview (Phase 2)
+// MARK: - Watch overview (Mi Fitness folder)
 
 struct WatchOverviewScreen: View {
-    @ObservedObject var bluetooth: BluetoothCentral
+    @ObservedObject var folderStore: MiFitnessFolderStore
     @State private var showConnectionSheet = false
     @State private var showCustomizationSheet = false
 
@@ -241,12 +172,9 @@ struct WatchOverviewScreen: View {
                             .font(.system(size: 34, weight: .bold))
                         Spacer(minLength: 8)
                         HStack(spacing: 8) {
-                            Image(systemName: "applewatch")
-                                .font(.headline)
-                            Text("Bands")
-                                .font(.headline)
-                            Image(systemName: "chevron.down")
-                                .font(.caption.weight(.bold))
+                            Image(systemName: "applewatch").font(.headline)
+                            Text("Bands").font(.headline)
+                            Image(systemName: "chevron.down").font(.caption.weight(.bold))
                         }
                         .foregroundStyle(.blue)
                         .padding(.horizontal, 16)
@@ -255,54 +183,31 @@ struct WatchOverviewScreen: View {
                     }
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(bluetooth.deviceModel ?? bluetooth.connectedName ?? "Xiaomi Smart Band 9")
+                        Text(folderStore.hasSelectedFolder ? "Thiết bị chưa xác minh" : "Chưa kết nối đồng hồ")
                             .font(.system(size: 20, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Spacer(minLength: 8)
                         Label(
-                            bluetooth.connectedName == nil ? "Chưa kết nối" : "Đã kết nối",
-                            systemImage: bluetooth.connectedName == nil ? "ellipsis.circle" : "checkmark.circle.fill"
+                            folderStore.hasSelectedFolder ? "Đã chọn thư mục" : "Chưa chọn thư mục",
+                            systemImage: folderStore.hasSelectedFolder ? "folder.badge.checkmark" : "ellipsis.circle"
                         )
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(bluetooth.connectedName == nil ? Color.secondary : Color.green)
+                        .foregroundStyle(folderStore.hasSelectedFolder ? Color.orange : Color.secondary)
                         .fixedSize()
                     }
 
                     HStack(alignment: .top, spacing: 12) {
                         BandOverviewPreview()
                             .frame(width: 112, height: 248)
-
                         LazyVGrid(columns: columns, spacing: 12) {
-                            OverviewMetricCard(
-                                title: "Pin",
-                                value: bluetooth.batteryLevel.map { "\($0)%" } ?? "Chưa đọc",
-                                symbol: "battery.100",
-                                tint: .green
-                            )
-                            Button {
-                                showCustomizationSheet = true
-                            } label: {
-                                OverviewMetricCard(
-                                    title: "Tùy chỉnh",
-                                    value: "Mở cài đặt",
-                                    symbol: "paintbrush.pointed.fill",
-                                    tint: .orange
-                                )
+                            OverviewMetricCard(title: "Pin", value: "Chưa có dữ liệu", symbol: "battery.100", tint: .green)
+                            Button { showCustomizationSheet = true } label: {
+                                OverviewMetricCard(title: "Tùy chỉnh", value: "Mở cài đặt", symbol: "paintbrush.pointed.fill", tint: .orange)
                             }
                             .buttonStyle(.plain)
-                            OverviewMetricCard(
-                                title: "Ứng dụng",
-                                value: "Chưa đọc danh sách",
-                                symbol: "square.grid.2x2.fill",
-                                tint: .blue
-                            )
-                            OverviewMetricCard(
-                                title: "Bộ nhớ",
-                                value: "Chưa đọc",
-                                symbol: "externaldrive.fill",
-                                tint: .purple
-                            )
+                            OverviewMetricCard(title: "Ứng dụng", value: "Chưa đọc danh sách", symbol: "square.grid.2x2.fill", tint: .blue)
+                            OverviewMetricCard(title: "Bộ nhớ", value: "Chưa có dữ liệu", symbol: "externaldrive.fill", tint: .purple)
                         }
                     }
 
@@ -313,10 +218,8 @@ struct WatchOverviewScreen: View {
                             .frame(width: 54, height: 54)
                             .background(.gray, in: Circle())
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Phần mềm")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text(bluetooth.firmwareVersion ?? "Chưa đọc phiên bản từ đồng hồ")
+                            Text("Phần mềm").font(.subheadline).foregroundStyle(.secondary)
+                            Text("Chưa đọc phiên bản từ đồng hồ")
                                 .font(.headline)
                                 .lineLimit(2)
                         }
@@ -326,10 +229,8 @@ struct WatchOverviewScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24))
 
-                    Button {
-                        showConnectionSheet = true
-                    } label: {
-                        Label("Hướng dẫn kết nối", systemImage: "questionmark.circle")
+                    Button { showConnectionSheet = true } label: {
+                        Label(folderStore.hasSelectedFolder ? "Quản lý thư mục Mi Fitness" : "Chọn thư mục Mi Fitness", systemImage: "folder")
                             .font(.headline)
                             .foregroundStyle(.blue)
                             .frame(maxWidth: .infinity, minHeight: 68)
@@ -337,7 +238,7 @@ struct WatchOverviewScreen: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text(bluetooth.connectionNote)
+                    Text(folderStore.folderStatus)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -352,10 +253,11 @@ struct WatchOverviewScreen: View {
         .preferredColorScheme(.light)
         .environment(\.colorScheme, .light)
         .sheet(isPresented: $showConnectionSheet) {
-            DeviceScreen(bluetooth: bluetooth)
+            DeviceScreen(folderStore: folderStore)
+                .preferredColorScheme(.light)
         }
         .sheet(isPresented: $showCustomizationSheet) {
-            WatchCustomizationScreen(deviceName: bluetooth.deviceModel ?? bluetooth.connectedName ?? "Xiaomi Smart Band 9")
+            WatchCustomizationScreen(deviceName: "Xiaomi Smart Band")
                 .preferredColorScheme(.light)
         }
     }
