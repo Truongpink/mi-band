@@ -356,7 +356,7 @@ struct WatchBluetoothTestScreen: View {
                                                 .font(.caption2.monospaced())
                                                 .foregroundStyle(.secondary)
                                                 .textSelection(.enabled)
-                                            Text("RSSI: \(device.rssi.map(String.init) ?? "Không có") dBm")
+                                            Text("RSSI: \(device.rssi.map { String($0) } ?? "Không có") dBm")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -381,7 +381,7 @@ struct WatchBluetoothTestScreen: View {
                             Text("Identifier: \(tester.connectedIdentifier ?? "Không có")")
                                 .font(.caption2.monospaced())
                                 .textSelection(.enabled)
-                            Text("RSSI: \(tester.connectedRSSI.map(String.init) ?? "Chưa đo") dBm")
+                            Text("RSSI: \(tester.connectedRSSI.map { String($0) } ?? "Chưa đo") dBm")
                         }
                         if tester.isConnected {
                             Button(role: .destructive) {
