@@ -510,7 +510,7 @@ private struct WatchCustomizationScreen: View {
                             streetScale: streetScale,
                             clockScale: clockScale
                         )
-                        .frame(width: 126, height: 270)
+                        .frame(width: 150, height: 370)
 
                         VStack(spacing: 12) {
                             if selectedTab == .text {
