@@ -293,7 +293,7 @@ struct WatchOverviewScreen: View {
                         LazyVGrid(columns: columns, spacing: 12) {
                             OverviewMetricCard(
                                 title: "Pin",
-                                value: bluetooth.batteryLevel.map { "\\($0)%" } ?? "Chưa đọc",
+                                value: bluetooth.batteryLevel.map { "\($0)%" } ?? "Chưa đọc",
                                 symbol: "battery.100",
                                 tint: .green
                             )
