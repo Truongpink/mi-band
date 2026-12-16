@@ -86,7 +86,12 @@ struct DeviceScreen: View {
                 }
                 Section("Thông tin thiết bị") {
                     LabeledContent("Model", value: bluetooth.deviceModel ?? "Chưa đọc")
+                    LabeledContent("Serial Number", value: bluetooth.serialNumber ?? "Chưa đọc")
                     LabeledContent("Firmware", value: bluetooth.firmwareVersion ?? "Chưa đọc")
+                    LabeledContent(
+                        "Phiên bản ứng dụng",
+                        value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Chưa xác định") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"))"
+                    )
                     Text(bluetooth.deviceInfoNote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
