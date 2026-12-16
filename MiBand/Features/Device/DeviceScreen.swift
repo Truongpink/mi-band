@@ -90,6 +90,13 @@ struct DeviceScreen: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                Section("Thông tin thiết bị") {
+                    LabeledContent("Model", value: bluetooth.deviceModel ?? "Chưa đọc")
+                    LabeledContent("Firmware", value: bluetooth.firmwareVersion ?? "Chưa đọc")
+                    Text(bluetooth.deviceInfoNote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Trạng thái kết nối") {
                     Text(bluetooth.connectionNote)
                     Text(bluetooth.channelNote)
@@ -265,7 +272,7 @@ struct WatchOverviewScreen: View {
                     }
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(bluetooth.connectedName ?? "Xiaomi Smart Band 9")
+                        Text(bluetooth.deviceModel ?? bluetooth.connectedName ?? "Xiaomi Smart Band 9")
                             .font(.system(size: 20, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -298,7 +305,7 @@ struct WatchOverviewScreen: View {
                             )
                             OverviewMetricCard(
                                 title: "Ứng dụng",
-                                value: "Chưa triển khai",
+                                value: "Chưa đọc danh sách",
                                 symbol: "square.grid.2x2.fill",
                                 tint: .blue
                             )
@@ -321,7 +328,7 @@ struct WatchOverviewScreen: View {
                             Text("Phần mềm")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                            Text("Chưa đọc phiên bản từ đồng hồ")
+                            Text(bluetooth.firmwareVersion ?? "Chưa đọc phiên bản từ đồng hồ")
                                 .font(.headline)
                                 .lineLimit(2)
                         }
