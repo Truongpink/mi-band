@@ -251,7 +251,7 @@ struct WatchOverviewScreen: View {
                             .font(.system(size: 34, weight: .bold))
                         Spacer(minLength: 8)
                         HStack(spacing: 8) {
-                            Image(systemName: "watchface.applewatch.case")
+                            Image(systemName: "applewatch")
                                 .font(.headline)
                             Text("Bands")
                                 .font(.headline)
