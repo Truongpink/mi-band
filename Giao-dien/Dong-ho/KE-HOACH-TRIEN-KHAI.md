@@ -205,14 +205,32 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 
 ## Giai đoạn 6 – Thông tin và cảnh báo
 
-**Trạng thái:** CHƯA BẮT ĐẦU.
+**Trạng thái:** RESEARCHED – WAITING_APPROVAL; CHƯA THAY ĐỔI SOURCE.
 
 ### Phạm vi
 - Thông tin thiết bị.
-- Tốc độ.
+- Tốc độ và cảnh báo vượt tốc độ/camera.
 - Độ sáng.
-- Rung.
-- Tay đeo và các thiết lập liên quan.
+- Rung và cảnh báo điều hướng.
+- Tay đeo / hướng hiển thị.
+
+### Kết quả khảo sát source và giao thức (2026-12-16)
+- Đã xác nhận MiAuth.deviceInfo giải mã được serial, firmware và model từ phản hồi Xiaomi V2 type 2/subtype 2; BluetoothCentral hiện chỉ lưu model và firmware, chưa lưu/hiển thị serial.
+- Ứng dụng hiện có mức pin thực tế sau xác thực. Thông tin phiên bản ứng dụng có thể lấy từ bundle metadata; Info.plist hiện khai báo phiên bản 0.1.0, build 1.
+- Source hiện chưa có luồng lấy tốc độ GPS để cảnh báo; NavigationViewModel có CLLocation và khoảng cách rẽ nhưng không xuất bản/đưa tốc độ vào luồng cảnh báo. Chưa có nguồn giới hạn tốc độ hoặc dữ liệu camera trong source, nên không thể kích hoạt cảnh báo vượt tốc độ/camera một cách đáng tin cậy.
+- XiaomiV2Protocol.swift có builder MiAuth.findBandCommand(start:) cho lệnh tìm vòng type 2/subtype 18; đây là lệnh tìm thiết bị, không phải API cấu hình pattern rung tùy chỉnh.
+- Source Swift hiện chưa có lệnh/handler điều khiển độ sáng, cấu hình pattern rung, hoặc thiết lập tay trái/tay phải.
+- Tài liệu Xiaomi xác nhận Smart Band 9 có độ sáng tự động và hỗ trợ mẫu rung tùy chỉnh qua Mi Fitness; tài liệu công khai không cung cấp schema BLE cho điều khiển độ sáng.
+- Gadgetbridge mô tả nhóm thiết lập Xiaomi protobuf có Wearing Mode (band/pebble/necklace) và vibration patterns ở mức experimental. Schema WearingMode không tương đương lựa chọn tay trái/tay phải trong ảnh tham chiếu. Không được dùng lệnh wearing mode để giả lập lựa chọn tay đeo.
+- Phản hồi 2/78 chưa được dùng: source hiện ghi rõ schema phản hồi chưa đủ tin cậy trên thiết bị mục tiêu. Không bật đọc/truyền trạng thái này chỉ dựa trên suy đoán.
+- Ảnh tham chiếu Giai đoạn 6 đã đọc: IMG_0449 (độ sáng), IMG_0450 (rung/cảnh báo), IMG_0451–IMG_0452 (hướng tay đeo).
+
+### Đề xuất triển khai an toàn – chờ duyệt source
+1. Bổ sung serial number vào trạng thái BluetoothCentral và hiển thị trang thông tin thiết bị cùng phiên bản ứng dụng lấy từ Bundle; không ghi serial vào log.
+2. Bổ sung màn hình/điều khiển chỉ cho những tính năng có giao thức đã xác minh. Không bật điều khiển độ sáng hoặc pattern rung khi chưa có lệnh/ack đã xác minh cho Smart Band 9.
+3. Không hiển thị tốc độ giới hạn/camera giả. Trước khi làm cảnh báo vượt tốc độ cần có nguồn tốc độ hiện tại, giới hạn tốc độ và dữ liệu camera; hiện các nguồn này chưa có.
+4. Tách lựa chọn hướng tay trái/phải khỏi Wearing Mode của Xiaomi; chưa có bằng chứng lệnh BLE tương ứng.
+5. Có thể đánh giá nút thử rung dùng lệnh tìm vòng type 2/18 riêng biệt, nhưng phải thể hiện đúng bản chất “Tìm vòng”, không gọi đó là thử pattern tùy chỉnh.
 
 ### Tiêu chí hoàn thành
 - Mỗi thông tin/cảnh báo có nguồn dữ liệu hoặc giao thức được xác định.
@@ -306,3 +324,15 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Commit source: 6769fe0 (feat(watch): sync customization preview and position controls).
 - Build, simulator, iPhone và đồng hồ thật: NOT TESTED. Preview vẫn dùng dữ liệu mẫu; chưa chứng minh cấu hình được gửi xuống firmware.
 - Trạng thái Giai đoạn 5: IMPLEMENTED – SOURCE REVIEWED; CHỜ BUILD-VERIFIED / DEVICE-VERIFIED. Không đánh dấu hoàn thành tuyệt đối khi chưa có kiểm chứng runtime.
+
+
+### 2026-12-16 – Giai đoạn 6: khảo sát source, ảnh và giao thức
+- Đọc lại ECC Shin Universal v1.0, README, AGENTS, Master Instructions, CORE, VANTA, Platform Guide và Acceptance Tests.
+- Xác minh nhánh main hiện ở commit a56092b1bed0d649fb569bac291c212251aefd12; không tạo nhánh.
+- Đối chiếu ảnh IMG_0449–IMG_0452: độ sáng, rung/cảnh báo, hướng tay đeo trái/phải.
+- Rà soát DeviceScreen.swift, BluetoothCentral.swift, XiaomiV2Protocol.swift, NavigationViewModel.swift, NavigationInstruction.swift và Info.plist.
+- Xác nhận parser đã đọc serial nhưng BluetoothCentral chưa lưu/hiển thị; model/firmware và pin đã có luồng đọc thực.
+- Chưa có nguồn speed limit/camera; chưa có API BLE độ sáng; custom vibration chưa được triển khai trong source Swift; wearing mode 0/1/2 không tương đương tay trái/phải.
+- Nguồn đối chiếu: Xiaomi Support FAQ KA-230082 (mẫu rung tùy chỉnh qua Mi Fitness), Xiaomi Support FAQ KA-230059 (các nhóm thiết lập), Gadgetbridge Xiaomi protobuf docs (Wearing Mode và vibration patterns experimental), Gadgetbridge XiaomiSystemService/xiaomi.proto (các command/schema công khai). Các nguồn bên ngoài không thay thế kiểm thử Smart Band 9 thực tế.
+- Chưa thay đổi source. Chờ người dùng duyệt phạm vi source cụ thể theo ASK trong AGENTS.md và ECC-SHIN/CORE/PERMISSIONS.md.
+- Trạng thái Giai đoạn 6: RESEARCHED – WAITING_APPROVAL; chưa IMPLEMENTED.
