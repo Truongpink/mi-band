@@ -9,11 +9,12 @@ private enum MainTab: Hashable {
 struct ContentView: View {
     @StateObject private var navigation = NavigationViewModel()
     @StateObject private var bluetooth = BluetoothCentral()
+    @StateObject private var miFitnessFolder = MiFitnessFolderStore()
     @State private var selectedTab: MainTab = .watch
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            WatchOverviewScreen(bluetooth: bluetooth)
+            WatchOverviewScreen(folderStore: miFitnessFolder)
                 .tag(MainTab.watch)
                 .tabItem { Label("Đồng hồ", systemImage: "applewatch") }
 
