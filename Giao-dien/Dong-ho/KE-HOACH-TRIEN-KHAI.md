@@ -25,7 +25,7 @@
 | 2 | Màn hình tổng quan | **IMPLEMENTED – CHỜ KIỂM CHỨNG** |
 | 3 | Thông tin thiết bị và ứng dụng | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 4 | Tự động lấy Auth Key và xác thực từ Mi Fitness | IMPLEMENTED – CHỜ KIỂM CHỨNG |
-| 5 | Tùy chỉnh giao diện | CHƯA BẮT ĐẦU |
+| 5 | Tùy chỉnh giao diện | **IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG** |
 | 6 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
 | 7 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
 
@@ -278,3 +278,13 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 - Dữ liệu pin/kết nối chỉ hiển thị khi có dữ liệu từ BluetoothCentral; các trường chưa hỗ trợ được ghi rõ, không dùng dữ liệu giả.
 - Giữ nguyên màn hình kết nối BLE/Auth Key hiện có và mở nó từ nút Hướng dẫn kết nối.
 - Source đã cập nhật trên main; build và kiểm thử thiết bị chưa chạy. Giai đoạn 2 ở trạng thái IMPLEMENTED – CHỜ KIỂM CHỨNG, chưa phải HOÀN THÀNH.
+
+
+### 2026-12-16 – Đối chiếu lại tiến độ từ lịch sử source và đồng bộ trạng thái Giai đoạn 5
+- Người dùng xác nhận công việc đã tiếp tục trong khung chat voice đến Giai đoạn 5; đối chiếu độc lập với lịch sử commit trên nhánh `main`.
+- Xác nhận các commit liên quan Giai đoạn 5: `9b090c0` (thêm giao diện tùy chỉnh), `d4949e9` (cài đặt hiển thị văn bản), `d298175` (ghi nhận tiến độ/bằng chứng) và `0e96cc6` (điều chỉnh tỷ lệ vùng xem trước).
+- Cập nhật bảng tổng quan: Giai đoạn 5 từ `CHƯA BẮT ĐẦU` thành `IMPLEMENTED – MỘT PHẦN; CHỜ KIỂM CHỨNG`, đồng bộ với nội dung chi tiết đã có trong mục Giai đoạn 5.
+- Không thay đổi source ứng dụng trong lần cập nhật tài liệu này.
+- Build, simulator, iPhone và đồng hồ thật: `NOT TESTED`; Giai đoạn 5 chưa được đánh dấu `HOÀN THÀNH`.
+- Mốc tiếp tục: hoàn thiện/đối chiếu các phần còn lại của Giai đoạn 5; không làm lại các phần đã IMPLEMENTED.
+- Nguồn commit: https://github.com/Truongpink/mi-band/commits/main
