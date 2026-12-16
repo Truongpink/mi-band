@@ -1,0 +1,154 @@
+# Kế hoạch triển khai tab Đồng hồ
+
+> Tài liệu lộ trình gốc cho tab **Đồng hồ** của Mi Band. Giữ nguyên 6 giai đoạn; mọi thay đổi phạm vi hoặc thứ tự phải được Shin duyệt.
+>
+> Repository: https://github.com/Truongpink/mi-band  
+> Thư mục thiết kế tham chiếu: [Giao-dien/Dong-ho](https://github.com/Truongpink/mi-band/tree/main/Giao-dien/Dong-ho)  
+> Nhánh làm việc: `main`
+
+## Quy ước trạng thái và bằng chứng
+
+- **CHƯA BẮT ĐẦU**: chưa triển khai.
+- **ĐANG THỰC HIỆN**: đang có thay đổi hoặc công việc dở dang.
+- **IMPLEMENTED**: đã sửa source/tài liệu; chưa đồng nghĩa build hoặc chạy được.
+- **BUILD-VERIFIED**: build đã chạy và thành công.
+- **DEVICE-VERIFIED**: đã kiểm tra trên iPhone/đồng hồ thật ở mức phù hợp.
+- **HOÀN THÀNH**: đáp ứng tiêu chí nghiệm thu của giai đoạn và có bằng chứng tương ứng.
+- **BLOCKED**: bị chặn; phải ghi rõ nguyên nhân và điều kiện cần để tiếp tục.
+- Không tự suy diễn phần trăm tiến độ. Chỉ cập nhật trạng thái khi có bằng chứng; không đánh dấu tính năng hoạt động chỉ vì source có mặt.
+
+## Tổng quan tiến độ
+
+| Giai đoạn | Nội dung | Trạng thái hiện tại |
+|---|---|---|
+| 1 | Khảo sát và phân tích | **HOÀN THÀNH – theo tiến trình đã xác nhận trong cuộc trò chuyện** |
+| 2 | Màn hình tổng quan | CHƯA BẮT ĐẦU |
+| 3 | Thông tin thiết bị và ứng dụng | CHƯA BẮT ĐẦU |
+| 4 | Tùy chỉnh giao diện | CHƯA BẮT ĐẦU |
+| 5 | Thông tin và cảnh báo | CHƯA BẮT ĐẦU |
+| 6 | Tích hợp và nghiệm thu | CHƯA BẮT ĐẦU |
+
+**Tiến độ tổng thể:** Chưa tính phần trăm. Sáu giai đoạn có khối lượng và tiêu chí nghiệm thu khác nhau; không lấy tỷ lệ số giai đoạn hoàn thành làm phần trăm sản phẩm.
+
+---
+
+## Giai đoạn 1 – Khảo sát và phân tích
+
+**Trạng thái:** HOÀN THÀNH – theo tiến trình đã xác nhận ngày 2026-12-16 trong cuộc trò chuyện.  
+**Bằng chứng hiện có:** đã thống nhất khảo sát bộ ảnh trong `Giao-dien/Dong-ho`, phân loại nhóm chức năng và xác định thứ tự triển khai.  
+**Giới hạn:** lần cập nhật tài liệu này chưa kiểm tra lại trực tiếp toàn bộ ảnh trong repository; không coi đây là xác nhận mới về số lượng hoặc nội dung từng ảnh.
+
+### Công việc
+- [x] Ghi nhận thư mục ảnh tham chiếu `Giao-dien/Dong-ho`.
+- [x] Thống nhất lộ trình gồm 6 giai đoạn.
+- [x] Xác định nguyên tắc đối chiếu giao diện với ảnh tham chiếu.
+- [ ] Lập danh mục chi tiết từng ảnh và ánh xạ ảnh ↔ chức năng khi bắt đầu triển khai.
+
+### Kết quả / việc tiếp theo
+Lộ trình và thứ tự triển khai đã được chốt. Khi bắt đầu giai đoạn 2, rà soát lại trực tiếp assets và cấu trúc source để lập checklist chức năng có thể kiểm chứng.
+
+## Giai đoạn 2 – Màn hình tổng quan
+
+**Trạng thái:** CHƯA BẮT ĐẦU.
+
+### Phạm vi
+- Màn hình tổng quan đồng hồ.
+- Thông tin thiết bị.
+- Trạng thái kết nối.
+- Các mục chức năng chính và điều hướng vào từng mục.
+
+### Tiêu chí hoàn thành
+- Bố cục khớp ảnh tham chiếu và giữ nguyên cấu trúc G Navigation đã duyệt.
+- Thành phần hiển thị lấy từ dữ liệu thực; trạng thái thiếu dữ liệu phải thể hiện rõ.
+- Điều hướng hoạt động đúng; không làm hỏng chức năng hiện có.
+- Có kiểm tra source và ghi rõ mức kiểm chứng build/device.
+
+## Giai đoạn 3 – Thông tin thiết bị và ứng dụng
+
+**Trạng thái:** CHƯA BẮT ĐẦU.
+
+### Phạm vi
+- Thông tin đồng hồ.
+- Danh sách ứng dụng trên đồng hồ.
+- Quản lý ứng dụng và phần mềm liên quan.
+
+### Tiêu chí hoàn thành
+- Xác định được nguồn dữ liệu và giao thức thực tế cho từng thông tin.
+- Danh sách ứng dụng phản ánh dữ liệu thiết bị; không dùng dữ liệu giả để tạo cảm giác đã kết nối.
+- Các thao tác quản lý chỉ hiển thị khi có đường thực thi đã xác minh.
+- Ghi rõ chức năng nào chỉ có giao diện, chức năng nào đã giao tiếp thiết bị.
+
+## Giai đoạn 4 – Tùy chỉnh giao diện
+
+**Trạng thái:** CHƯA BẮT ĐẦU.
+
+### Phạm vi
+- Chữ và bản đồ.
+- Màu sắc.
+- Biểu tượng.
+- Kích thước và vị trí hiển thị.
+
+### Tiêu chí hoàn thành
+- Từng mục đối chiếu được với ảnh tham chiếu.
+- Giá trị tùy chỉnh được lưu và áp dụng đúng phạm vi.
+- Có trạng thái mặc định, thay đổi và khôi phục nếu thiết kế yêu cầu.
+- Không làm thay đổi bố cục G Navigation hoặc các khu vực ngoài phạm vi.
+
+## Giai đoạn 5 – Thông tin và cảnh báo
+
+**Trạng thái:** CHƯA BẮT ĐẦU.
+
+### Phạm vi
+- Thông tin thiết bị.
+- Tốc độ.
+- Độ sáng.
+- Rung.
+- Tay đeo và các thiết lập liên quan.
+
+### Tiêu chí hoàn thành
+- Mỗi thông tin/cảnh báo có nguồn dữ liệu hoặc giao thức được xác định.
+- Các điều khiển gửi lệnh đúng và phản ánh kết quả thực tế.
+- Có xử lý thiết bị mất kết nối, timeout và dữ liệu không khả dụng.
+- Không hiển thị trạng thái thành công nếu chưa nhận được xác nhận phù hợp.
+
+## Giai đoạn 6 – Tích hợp và nghiệm thu
+
+**Trạng thái:** CHƯA BẮT ĐẦU.
+
+### Phạm vi
+- Tích hợp giao thức điều khiển.
+- Kiểm tra giao tiếp với đồng hồ thật.
+- Kiểm tra vòng đời kết nối và điều khiển.
+- Kiểm thử hồi quy.
+- Đối chiếu giao diện với ảnh tham chiếu.
+- Nghiệm thu toàn bộ tab Đồng hồ.
+
+### Tiêu chí hoàn thành
+- Luồng kết nối/ngắt kết nối và khôi phục được kiểm tra.
+- Các lệnh điều khiển có kết quả xác minh trên thiết bị thật khi phần cứng/giao thức cho phép.
+- Các màn hình và điều hướng được đối chiếu với thiết kế.
+- Không có hồi quy đã biết ở các chức năng ngoài phạm vi.
+- Các giới hạn chưa thể kiểm tra được ghi rõ; không tuyên bố hoàn tất nếu còn blocker trọng yếu.
+
+---
+
+## Quy tắc triển khai xuyên suốt
+
+1. Tuân thủ ECC Shin và quyền phê duyệt thay đổi đã thống nhất.
+2. Chỉ làm trên `main`; không tạo nhánh mới, không force-push, không rewrite history.
+3. Kiểm tra trạng thái repository, source và tài liệu liên quan trước mỗi thay đổi.
+4. Thay đổi nhỏ nhất; bảo toàn chức năng đang hoạt động tốt.
+5. Giữ nguyên bố cục G Navigation đã duyệt; không tự ý thay đổi vị trí, thứ tự, thành phần hoặc điều hướng.
+6. Không thêm thư viện/phụ thuộc nếu không thực sự cần thiết.
+7. Không chạy GitHub Actions, CI, build, release, deploy hoặc thao tác thiết bị nếu chưa được Shin cho phép riêng.
+8. Sau mỗi giai đoạn, cập nhật trạng thái, bằng chứng, lỗi/blocker, commit liên quan và việc tiếp theo.
+9. Phân biệt rõ **USER-REPORTED**, **IMPLEMENTED**, **BUILD-VERIFIED** và **DEVICE-VERIFIED**.
+10. Không ghi nhận hoàn thành chỉ dựa trên việc code đã được viết.
+
+## Nhật ký cập nhật
+
+### 2026-12-16 – Khởi tạo lộ trình chính thức
+- Ghi nhận 6 giai đoạn triển khai tab Đồng hồ.
+- Giai đoạn 1 được đánh dấu hoàn thành theo tiến trình đã xác nhận trong cuộc trò chuyện; chưa tái kiểm tra trực tiếp toàn bộ assets trong lần cập nhật này.
+- Giai đoạn 2–6 giữ trạng thái chưa bắt đầu; không suy diễn tiến độ source/build/device.
+- Việc tiếp theo: bắt đầu giai đoạn 2 sau khi rà soát source và ảnh tham chiếu.
