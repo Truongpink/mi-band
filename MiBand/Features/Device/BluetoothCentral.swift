@@ -19,7 +19,6 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var connectedName: String?
     @Published private(set) var connectionNote = "Chưa kết nối thiết bị."
     @Published private(set) var channelNote = "Chưa kiểm tra dịch vụ FE95."
-    @Published var authKeyInput = ""
     @Published private(set) var authStatus = "Chưa xác thực Xiaomi."
     @Published private(set) var isAuthenticated = false
     @Published private(set) var batteryLevel: Int?
@@ -27,8 +26,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var serialNumber: String?
     @Published private(set) var firmwareVersion: String?
     @Published private(set) var deviceInfoNote = "Chưa đọc thông tin thiết bị."
-    @Published private(set) var importedKeys: [BandKey] = []
-    @Published private(set) var keyImportStatus = "Chưa nhập khóa từ Mi Fitness."
+    private var importedKeys: [BandKey] = []
+    @Published private(set) var keyImportStatus = "Chưa chọn thư mục Mi Fitness."
 
     private static let xiaomiService = CBUUID(string: "FE95")
     private static let rxUUID = CBUUID(string: "005E")
@@ -149,11 +148,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
             importedKeys = try KeyLoader.load(from: url)
             if importedKeys.count == 1 {
                 pendingImportedKey = importedKeys[0]
-                keyImportStatus = "Đọc thư mục thành công: tìm thấy 1 khóa. MiBand sẽ tự áp dụng cho vòng đã chọn hoặc lần kết nối tiếp theo.\(bookmarkNote)"
+                keyImportStatus = "Đã đọc dữ liệu Mi Fitness. MiBand đang tự ghép khóa và xác thực…\(bookmarkNote)"
                 applyBestImportedKeyIfPossible()
             } else if importedKeys.count > 1 {
                 pendingImportedKey = nil
-                keyImportStatus = "Đọc thư mục thành công: tìm thấy \(importedKeys.count) khóa. MiBand sẽ tự khớp tên thiết bị; nếu không đủ chính xác, hãy chọn đúng vòng trong danh sách.\(bookmarkNote)"
+                keyImportStatus = "Đã đọc dữ liệu Mi Fitness. MiBand đang tự ghép khóa với thiết bị…\(bookmarkNote)"
                 applyBestImportedKeyIfPossible()
             } else {
                 pendingImportedKey = nil
@@ -201,16 +200,14 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
-    func useImportedKey(_ candidate: BandKey) {
+    private func useImportedKey(_ candidate: BandKey) {
         pendingImportedKey = candidate
-        guard activePeripheral != nil else {
-            authStatus = "Đã chọn khóa từ Mi Fitness cho \(candidate.name). Hãy kết nối vòng để tự xác thực."
+        guard let activePeripheral else {
+            authStatus = "Đã tìm thấy dữ liệu Mi Fitness. Kết nối vòng để tự xác thực."
             return
         }
-        authKeyInput = candidate.hex
-        authStatus = "Đang lưu khóa Mi Fitness cho thiết bị đã chọn…"
-        saveAuthKeyAndAuthenticate()
-        if authKey != nil { pendingImportedKey = nil }
+        guard saveImportedKey(candidate, for: activePeripheral.identifier) else { return }
+        pendingImportedKey = nil
     }
 
     /// Prefer a single imported key. With multiple devices, auto-select only an exact normalized
@@ -232,7 +229,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if matches.count == 1 {
             useImportedKey(matches[0])
         } else if importedKeys.count > 1 {
-            authStatus = "Mi Fitness có \(importedKeys.count) khóa. Không có tên thiết bị khớp duy nhất; hãy chọn đúng thiết bị trong danh sách khóa."
+            authStatus = "Mi Fitness có nhiều thiết bị nhưng chưa xác định được khóa khớp duy nhất. Hãy kiểm tra vòng đang ghép nối trong Mi Fitness rồi chọn lại thư mục."
         }
     }
 
@@ -240,17 +237,13 @@ final class BluetoothCentral: NSObject, ObservableObject {
         value.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
-    func saveAuthKeyAndAuthenticate() {
-        let normalized = authKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    private func saveImportedKey(_ candidate: BandKey, for deviceID: UUID) -> Bool {
+        let normalized = candidate.hex.lowercased()
         guard normalized.count == 32, let key = Self.decodeHex(normalized), key.count == 16 else {
-            authStatus = "Auth key phải có đúng 32 ký tự hex (16 byte)."
-            return
+            authStatus = "Dữ liệu bảo mật trong Mi Fitness không hợp lệ."
+            return false
         }
-        guard let activePeripheral else {
-            authStatus = "Hãy kết nối vòng trước khi lưu auth key."
-            return
-        }
-        var query = keychainQuery(for: activePeripheral.identifier)
+        var query = keychainQuery(for: deviceID)
         let value = Data(normalized.utf8)
         let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: value] as CFDictionary)
         if status == errSecItemNotFound {
@@ -258,16 +251,17 @@ final class BluetoothCentral: NSObject, ObservableObject {
             query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             let addStatus = SecItemAdd(query as CFDictionary, nil)
             guard addStatus == errSecSuccess else {
-                authStatus = "Không lưu được auth key vào iPhone Keychain (\(addStatus))."
-                return
+                authStatus = "Không lưu được thông tin kết nối an toàn trên iPhone (\(addStatus))."
+                return false
             }
         } else if status != errSecSuccess {
-            authStatus = "Không lưu được auth key vào iPhone Keychain (\(status))."
-            return
+            authStatus = "Không lưu được thông tin kết nối an toàn trên iPhone (\(status))."
+            return false
         }
         authKey = key
-        authStatus = "Đã lưu auth key an toàn trên iPhone."
+        authStatus = "Đã chuẩn bị xác thực bảo mật cho thiết bị."
         if sessionReady { startAuthentication() }
+        return true
     }
 
     /// Queue the latest turn instruction and connect only to the band selected previously by the user.
@@ -405,13 +399,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
               let text = String(data: data, encoding: .utf8),
               let key = Self.decodeHex(text), key.count == 16 else {
             authKey = nil
-            authKeyInput = ""
-            authStatus = "Chưa có auth key cho thiết bị này."
+            authStatus = "Chưa có thông tin xác thực cho thiết bị này. Hãy chọn thư mục Mi Fitness."
             return
         }
         authKey = key
-        authKeyInput = text
-        authStatus = "Đã nạp auth key từ Keychain."
+        authStatus = "Đã nạp thông tin xác thực bảo mật."
     }
 
     private static func decodeHex(_ text: String) -> Data? {
@@ -428,7 +420,6 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     private func resetProtocol() {
         authKey = nil
-        authKeyInput = ""
         authStatus = "Chưa xác thực Xiaomi."
         rxCharacteristic = nil
         txCharacteristic = nil
@@ -518,7 +509,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 if authKey != nil {
                     startAuthentication()
                 } else {
-                    authStatus = "Kênh BLE đã sẵn sàng. Chọn thư mục Mi Fitness để tự lấy khóa và xác thực."
+                    authStatus = "Kênh BLE sẵn sàng. Đang chờ dữ liệu Mi Fitness để xác thực tự động."
                 }
             case MiFrame.kindData:
                 sendFrame(MiFrame.encode(kind: MiFrame.kindAck, seq: packet.seq, payload: Data()))
