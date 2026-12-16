@@ -49,6 +49,7 @@ struct DeviceScreen: View {
                 }
                 Section("Lấy auth key từ Mi Fitness") {
                     Button {
+                        bluetooth.reportKeyImportEvent("Đang chờ iOS xác nhận thư mục. Sau khi vào Mi Fitness, hãy nhấn Mở ở góc trên bên phải.")
                         showKeyFolderPicker = true
                     } label: {
                         Label("Chọn thư mục Mi Fitness", systemImage: "folder")
