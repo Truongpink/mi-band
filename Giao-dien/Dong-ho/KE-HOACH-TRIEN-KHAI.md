@@ -153,19 +153,48 @@ Người dùng chỉ cần chọn nguyên thư mục Mi Fitness. MiBand tự đ�
 
 ## Giai đoạn 5 – Tùy chỉnh giao diện
 
-**Trạng thái:** CHƯA BẮT ĐẦU.
+**Trạng thái:** IMPLEMENTED – MỘT PHẦN; CHƯA BUILD-VERIFIED / DEVICE-VERIFIED.
 
-### Phạm vi
-- Chữ và bản đồ.
-- Màu sắc.
-- Biểu tượng.
-- Kích thước và vị trí hiển thị.
+### Đối chiếu ảnh tham chiếu
+- IMG_0441.png: màn hình Tùy chỉnh giao diện, tab Bản đồ; bố cục xem trước vòng bên trái và các mục cài đặt bên phải.
+- IMG_0442.png: tab Chữ với cùng bố cục xem trước và danh sách cài đặt.
+- IMG_0443.png / IMG_0444.png: độ nét/zoom bản đồ, màu đường đi, màu mũi tên rẽ và biểu tượng vị trí.
+- IMG_0445.png / IMG_0446.png: điều chỉnh kích thước các thành phần hiển thị.
+- IMG_0447.png / IMG_0448.png: bật/tắt thông tin thời gian, tốc độ, giới hạn tốc độ và camera. Đây là tùy chỉnh nội dung hiển thị thuộc Giai đoạn 5; không triển khai độ sáng/rung/tay đeo của Giai đoạn 6 tại đây.
+
+### Đã có trong source trước khi lượt này bắt đầu
+- WatchCustomizationScreen: tab Chữ/Bản đồ, xem trước vòng, điều hướng đến cài đặt bản đồ và cỡ/vị trí.
+- AppStorage lưu chất lượng/zoom bản đồ, màu tuyến đường, màu mũi tên, biểu tượng vị trí và tỷ lệ kích thước.
+- Màn hình Bản đồ có lựa chọn độ nét, zoom, màu đường đi, màu mũi tên và biểu tượng vị trí.
+- Màn hình Cỡ & vị trí có các thanh điều chỉnh tỷ lệ cho những thành phần hiển thị.
+
+### Đã triển khai trong lượt này
+- Kết nối hàng Thông tin tới màn hình cài đặt thực, gồm bật/tắt giờ hiện tại và giờ đến/quãng đường.
+- Kết nối hàng Tốc độ tới màn hình cài đặt thực, gồm bật/tắt tốc độ/biển giới hạn và camera.
+- Các lựa chọn mới được lưu cục bộ bằng AppStorage.
+- Giữ nguyên ContentView.swift, G Navigation, BLE, Keychain và luồng thư mục Mi Fitness; không mở lại công việc xác nhận Auth Key đang tạm dừng.
+
+### File thay đổi trong lượt này
+- MiBand/Features/Device/DeviceScreen.swift – bổ sung điều hướng và các công tắc cho hai nhóm Thông tin/Tốc độ.
+
+### Giới hạn / việc còn lại
+- Chưa có bằng chứng các tùy chọn đang được áp dụng vào payload gửi xuống đồng hồ; giao thức hiển thị cần được xác minh ở giai đoạn tích hợp.
+- Các màn hình xem trước hiện là preview SwiftUI, không phải ảnh render từ firmware hoặc thiết bị thật.
+- Chưa xác minh thao tác kéo-thả vị trí trực tiếp như mô tả trong ảnh; màn hình hiện có thanh chỉnh tỷ lệ.
+- Cần tiếp tục rà soát khoảng cách, tỷ lệ, kiểu chữ, trạng thái chọn và hành vi khôi phục so với toàn bộ ảnh gốc.
+
+### Kiểm chứng
+- Repository/source review: đã kiểm tra file trên main trước và sau thay đổi.
+- Ảnh tham chiếu: đã mở trực tiếp các ảnh IMG_0436.png đến IMG_0452.png; đặc biệt đối chiếu IMG_0441.png–IMG_0448.png cho Giai đoạn 5.
+- Static review: xác nhận các hàng Thông tin/Tốc độ trước đây chỉ là hàng trình bày, nay có điều hướng và điều khiển lưu trạng thái.
+- Build, simulator, iPhone và đồng hồ thật: NOT TESTED.
+- Pixel-perfect: NOT VERIFIED; chưa có ảnh chụp runtime để so sánh.
 
 ### Tiêu chí hoàn thành
-- Từng mục đối chiếu được với ảnh tham chiếu.
-- Giá trị tùy chỉnh được lưu và áp dụng đúng phạm vi.
-- Có trạng thái mặc định, thay đổi và khôi phục nếu thiết kế yêu cầu.
-- Không làm thay đổi bố cục G Navigation hoặc các khu vực ngoài phạm vi.
+- Từng màn hình và trạng thái khớp ảnh tham chiếu, có so sánh trực quan.
+- Các tùy chọn chữ/bản đồ/màu/biểu tượng/kích thước/vị trí được lưu, khôi phục và áp dụng nhất quán.
+- Không thay đổi bố cục G Navigation hoặc khu vực ngoài phạm vi.
+- Không tuyên bố hoàn thành nếu còn chức năng chỉ là preview hoặc chưa được kiểm tra trên thiết bị.
 
 ## Giai đoạn 6 – Thông tin và cảnh báo
 
