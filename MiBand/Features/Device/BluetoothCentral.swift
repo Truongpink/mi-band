@@ -152,15 +152,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
         stopScan()
         resetProtocol()
         isNavigationConnectionRequested = false
-        UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
         activePeripheral = peripheral
         activePeripheralID = candidate.id
         activeDeviceName = candidate.name
         connectedName = nil
         peripheral.delegate = self
-        loadSavedAuthKey()
-        if authKey == nil { applyBestImportedKeyIfPossible() }
-        channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
+        channelNote = "Chưa kiểm tra dịch vụ FE95. Giai đoạn này chỉ thiết lập BLE."
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
         // A peripheral returned by retrieveConnectedPeripherals may be connected
         // to iOS through another app. Apple still requires this app to call connect()
@@ -170,7 +167,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
         isConnected = alreadyLocal
 
         if alreadyLocal {
-            peripheral.discoverServices([Self.xiaomiService])
+            UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
+            connectionNote = "BLE đã kết nối. Đã lưu nhận diện đồng hồ trên iPhone."
+            logEvent("ble_connection_reused", "id=\(peripheral.identifier.uuidString); state=\(peripheral.state.rawValue)")
         } else {
             connectionNote = "Đang yêu cầu iOS mở kết nối BLE riêng…"
             central.connect(peripheral, options: nil)
@@ -694,8 +693,9 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-        guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
-              let peripheral = peripherals.first else { return }
+        let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        logEvent("will_restore_state", "peripheralCount=\(peripherals.count)")
+        guard let peripheral = peripherals.first else { return }
         activePeripheral = peripheral
         activePeripheralID = peripheral.identifier
         activeDeviceName = peripheral.name
@@ -703,10 +703,15 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         connectedName = peripheral.name
         isConnected = peripheral.state == .connected
         isConnecting = peripheral.state == .connecting
-        loadSavedAuthKey()
-        if authKey == nil { applyBestImportedKeyIfPossible() }
         if peripheral.state == .connected {
-            peripheral.discoverServices([Self.xiaomiService])
+            UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.preferredPeripheralKey)
+            connectionNote = "Đã khôi phục kết nối BLE và lưu nhận diện đồng hồ."
+            logEvent("ble_connection_restored", "id=\(peripheral.identifier.uuidString)")
+        } else if peripheral.state == .connecting {
+            connectingDeviceID = peripheral.identifier
+            connectionNote = "iOS đang khôi phục yêu cầu kết nối BLE…"
+        } else {
+            connectionNote = "Đã khôi phục thiết bị đã chọn; BLE hiện chưa kết nối."
         }
     }
 
@@ -726,15 +731,15 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         activePeripheral = peripheral
         activePeripheralID = peripheral.identifier
         activeDeviceName = peripheral.name ?? activeDeviceName
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.preferredPeripheralKey)
         isConnecting = false
         connectingDeviceID = nil
         isConnected = true
         if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
-        if authKey == nil { applyBestImportedKeyIfPossible() }
-        connectionNote = "Đã kết nối BLE riêng của MiBand. Đang đọc dịch vụ FE95…"
-        peripheral.discoverServices([Self.xiaomiService])
+        connectionNote = "Đã kết nối BLE với Mi Band 9. Đã lưu nhận diện đồng hồ trên iPhone."
+        channelNote = "Chưa kiểm tra FE95. Đang ưu tiên xác nhận và duy trì BLE."
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
