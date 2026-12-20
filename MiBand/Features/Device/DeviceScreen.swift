@@ -220,6 +220,9 @@ struct DeviceScreen: View {
                     },
                     onCancel: {
                         pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
+                    },
+                    onEvent: { message in
+                        pickerDiagnostic = message
                     }
                 )
                 .frame(width: 0, height: 0)
@@ -241,6 +244,7 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
     let onCancel: () -> Void
+    let onEvent: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -278,15 +282,27 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
             self.presenter = presenter
             isPresentationPending = true
 
-            // SwiftUI may update the representable before its view joins a window.
-            // Defer presentation until the UIKit host is attached to the hierarchy.
+            // Wait until SwiftUI has attached the representable to a real window.
             DispatchQueue.main.async { [weak self, weak presenter] in
                 guard let self else { return }
                 self.isPresentationPending = false
                 guard let presenter,
-                      presenter.view.window != nil,
+                      let window = presenter.view.window,
                       self.parent.isPresented,
-                      self.picker == nil else { return }
+                      self.picker == nil,
+                      let root = window.rootViewController else {
+                    self.parent.onEvent("Không tìm được view controller gốc trong cửa sổ iOS.")
+                    return
+                }
+
+                // Present from the window's visible root controller, not from the
+                // zero-sized child controller embedded in SwiftUI's view hierarchy.
+                let anchor = Self.topViewController(from: root)
+                guard anchor.viewIfLoaded?.window != nil,
+                      anchor.presentedViewController == nil else {
+                    self.parent.onEvent("View controller chính chưa sẵn sàng để mở Files.")
+                    return
+                }
 
                 let documentPicker = UIDocumentPickerViewController(
                     forOpeningContentTypes: [.folder],
@@ -295,8 +311,26 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                 documentPicker.allowsMultipleSelection = false
                 documentPicker.delegate = self
                 self.picker = documentPicker
-                presenter.present(documentPicker, animated: true)
+                self.parent.onEvent("Đã tạo picker thư mục; đang mở Files từ giao diện chính.")
+                anchor.present(documentPicker, animated: true) {
+                    self.parent.onEvent("Files đã được trình bày. Hãy chọn thư mục gốc rồi nhấn Mở.")
+                }
             }
+        }
+
+        private static func topViewController(from root: UIViewController) -> UIViewController {
+            if let presented = root.presentedViewController {
+                return topViewController(from: presented)
+            }
+            if let navigation = root as? UINavigationController,
+               let visible = navigation.visibleViewController {
+                return topViewController(from: visible)
+            }
+            if let tab = root as? UITabBarController,
+               let selected = tab.selectedViewController {
+                return topViewController(from: selected)
+            }
+            return root
         }
 
         func dismissPicker() {
@@ -314,6 +348,7 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
             }
             picker = nil
             parent.isPresented = false
+            parent.onEvent("Delegate đã nhận URL thư mục: \(folderURL.lastPathComponent).")
             parent.onPick(folderURL)
         }
 
