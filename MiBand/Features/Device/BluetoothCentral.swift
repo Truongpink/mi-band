@@ -254,6 +254,26 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
+    func rescanSavedMiFitnessFolder() {
+        guard let bookmark = UserDefaults.standard.data(forKey: Self.miFitnessBookmarkKey) else {
+            keyImportStatus = "Chưa có thư mục Mi Fitness đã lưu. Hãy chọn toàn bộ thư mục trước."
+            return
+        }
+        do {
+            var isStale = false
+            let url = try URL(
+                resolvingBookmarkData: bookmark,
+                options: [],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            )
+            if isStale { try persistMiFitnessFolderBookmark(for: url) }
+            importMiFitnessFolder(from: url, saveBookmark: false)
+        } catch {
+            keyImportStatus = "Không mở lại được thư mục đã lưu. Hãy chọn lại toàn bộ thư mục Mi Fitness: \(error.localizedDescription)"
+        }
+    }
+
     private func persistMiFitnessFolderBookmark(for url: URL) throws {
         guard url.startAccessingSecurityScopedResource() else {
             throw NSError(
