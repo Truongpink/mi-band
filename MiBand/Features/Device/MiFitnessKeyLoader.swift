@@ -273,9 +273,10 @@ struct MiFitnessScanReport {
     let xmlCount: Int
     let otherCount: Int
     let unreadableCount: Int
+    let skippedLargeCount: Int
 
     var summary: String {
-        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount). Tìm thấy \(keys.count) Auth Key hợp lệ."
+        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount), file cấu trúc quá lớn bỏ qua \(skippedLargeCount). Tìm thấy \(keys.count) Auth Key hợp lệ."
     }
 }
 
@@ -330,6 +331,7 @@ extension KeyLoader {
         var plistCount = 0
         var xmlCount = 0
         var otherCount = 0
+        var skippedLargeCount = 0
         var discoveredKeys: [BandKey] = []
         do {
             discoveredKeys = try load(from: url)
@@ -365,8 +367,11 @@ extension KeyLoader {
                 continue
             }
 
-            guard size <= maximumStructuredFileSize,
-                  let data = try? coordinatedData(at: file) else {
+            guard size <= maximumStructuredFileSize else {
+                skippedLargeCount += 1
+                continue
+            }
+            guard let data = try? coordinatedData(at: file) else {
                 unreadableCount += 1
                 continue
             }
@@ -386,7 +391,8 @@ extension KeyLoader {
             plistCount: plistCount,
             xmlCount: xmlCount,
             otherCount: otherCount,
-            unreadableCount: unreadableCount
+            unreadableCount: unreadableCount,
+            skippedLargeCount: skippedLargeCount
         )
     }
 
