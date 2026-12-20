@@ -276,7 +276,7 @@ struct MiFitnessScanReport {
     let skippedLargeCount: Int
 
     var summary: String {
-        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount), file cấu trúc quá lớn bỏ qua \(skippedLargeCount). Tìm thấy \(keys.count) Auth Key hợp lệ."
+        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount), file cấu trúc quá lớn bỏ qua \(skippedLargeCount). Tìm thấy \(keys.count) Auth Key đúng định dạng (chưa xác thực với đồng hồ)."
     }
 }
 
