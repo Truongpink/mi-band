@@ -4,7 +4,20 @@ import UniformTypeIdentifiers
 
 struct DeviceScreen: View {
     @ObservedObject var folderStore: MiFitnessFolderStore
+    @ObservedObject var bluetooth: BluetoothCentral
     @State private var showFolderPicker = false
+
+    private func statusLine(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.footnote)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     var body: some View {
         NavigationStack {
@@ -45,14 +58,84 @@ struct DeviceScreen: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 
-                NavigationLink {
-                    WatchBluetoothTestScreen()
-                } label: {
-                    Label("Mở tool kiểm tra Bluetooth thực tế", systemImage: "antenna.radiowaves.left.and.right")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                GroupBox("Kết nối Bluetooth Mi Band") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(bluetooth.stateText)
+                            .font(.footnote)
+                        HStack {
+                            Button {
+                                bluetooth.startWatchScan()
+                            } label: {
+                                Label(bluetooth.isScanning ? "Quét lại" : "Quét thiết bị", systemImage: "dot.radiowaves.left.and.right")
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            if bluetooth.isScanning {
+                                Button("Dừng") { bluetooth.stopScan() }
+                                    .buttonStyle(.bordered)
+                            }
+                        }
+
+                        if bluetooth.devices.isEmpty {
+                            Text("Chưa có thiết bị BLE. Hãy bật Bluetooth và đặt Mi Band gần iPhone.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(bluetooth.devices) { device in
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(device.name)
+                                            .font(.subheadline.weight(.semibold))
+                                        Text("RSSI: \(device.rssi.map(String.init) ?? "—") dBm")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Button {
+                                        bluetooth.connect(device)
+                                    } label: {
+                                        if bluetooth.isConnecting {
+                                            ProgressView()
+                                                .frame(minWidth: 72)
+                                        } else {
+                                            Text(bluetooth.isConnected ? "Đã kết nối" : "Kết nối")
+                                                .frame(minWidth: 72)
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(bluetooth.isConnecting || bluetooth.isConnected)
+                                }
+                                Divider()
+                            }
+                        }
+
+                        Divider()
+                        statusLine("BLE", bluetooth.connectionNote)
+                        statusLine("Xiaomi FE95", bluetooth.channelNote)
+                        statusLine("Xác thực", bluetooth.authStatus)
+                        statusLine("Mi Fitness", bluetooth.keyImportStatus)
+
+                        if let battery = bluetooth.batteryLevel {
+                            Label("Pin thực tế: \(battery)%", systemImage: "battery.100percent")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        if let model = bluetooth.deviceModel {
+                            statusLine("Model", model)
+                        }
+                        if let firmware = bluetooth.firmwareVersion {
+                            statusLine("Firmware", firmware)
+                        }
+                        if bluetooth.isConnected {
+                            Button(role: .destructive) {
+                                bluetooth.disconnect()
+                            } label: {
+                                Label("Ngắt kết nối", systemImage: "xmark.circle")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.bordered)
 
                 Spacer(minLength: 0)
             }
@@ -64,7 +147,10 @@ struct DeviceScreen: View {
             .background {
                 MiFitnessFolderPickerLauncher(
                     isPresented: $showFolderPicker,
-                    onPick: { folderStore.selectFolder($0) }
+                    onPick: { url in
+                        folderStore.selectFolder(url)
+                        bluetooth.importMiFitnessFolder(from: url)
+                    }
                 )
                 .frame(width: 0, height: 0)
             }
@@ -165,6 +251,7 @@ private final class FolderPickerPresenterController: UIViewController {
 
 struct WatchOverviewScreen: View {
     @ObservedObject var folderStore: MiFitnessFolderStore
+    @ObservedObject var bluetooth: BluetoothCentral
     @State private var showConnectionSheet = false
     @State private var showCustomizationSheet = false
 
@@ -193,14 +280,14 @@ struct WatchOverviewScreen: View {
                     }
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(folderStore.hasSelectedFolder ? "Thiết bị chưa xác minh" : "Chưa kết nối đồng hồ")
+                        Text(bluetooth.isAuthenticated ? "Đã xác thực Mi Band" : bluetooth.isConnected ? "Đang xác thực Xiaomi" : folderStore.hasSelectedFolder ? "Đã chọn thư mục · Chưa kết nối" : "Chưa kết nối đồng hồ")
                             .font(.system(size: 20, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Spacer(minLength: 8)
                         Label(
-                            folderStore.hasSelectedFolder ? "Đã chọn thư mục" : "Chưa chọn thư mục",
-                            systemImage: folderStore.hasSelectedFolder ? "folder.badge.checkmark" : "ellipsis.circle"
+                            bluetooth.isAuthenticated ? "Đã xác thực" : folderStore.hasSelectedFolder ? "Đã chọn thư mục" : "Chưa chọn thư mục",
+                            systemImage: bluetooth.isAuthenticated ? "checkmark.seal.fill" : folderStore.hasSelectedFolder ? "folder.badge.checkmark" : "ellipsis.circle"
                         )
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(folderStore.hasSelectedFolder ? Color.orange : Color.secondary)
@@ -211,7 +298,7 @@ struct WatchOverviewScreen: View {
                         BandOverviewPreview()
                             .frame(width: 112, height: 248)
                         LazyVGrid(columns: columns, spacing: 12) {
-                            OverviewMetricCard(title: "Pin", value: "Chưa có dữ liệu", symbol: "battery.100", tint: .green)
+                            OverviewMetricCard(title: "Pin", value: bluetooth.batteryLevel.map { "\($0)%" } ?? "Chưa có dữ liệu", symbol: "battery.100", tint: .green)
                             Button { showCustomizationSheet = true } label: {
                                 OverviewMetricCard(title: "Tùy chỉnh", value: "Mở cài đặt", symbol: "paintbrush.pointed.fill", tint: .orange)
                             }
@@ -229,7 +316,7 @@ struct WatchOverviewScreen: View {
                             .background(.gray, in: Circle())
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Phần mềm").font(.subheadline).foregroundStyle(.secondary)
-                            Text("Chưa đọc phiên bản từ đồng hồ")
+                            Text(bluetooth.firmwareVersion ?? "Chưa đọc phiên bản từ đồng hồ")
                                 .font(.headline)
                                 .lineLimit(2)
                         }
@@ -263,7 +350,7 @@ struct WatchOverviewScreen: View {
         .preferredColorScheme(.light)
         .environment(\.colorScheme, .light)
         .sheet(isPresented: $showConnectionSheet) {
-            DeviceScreen(folderStore: folderStore)
+            DeviceScreen(folderStore: folderStore, bluetooth: bluetooth)
                 .preferredColorScheme(.light)
         }
         .sheet(isPresented: $showCustomizationSheet) {
