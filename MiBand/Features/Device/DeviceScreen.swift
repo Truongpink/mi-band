@@ -9,7 +9,6 @@ struct DeviceScreen: View {
     @State private var showLogAlert = false
     @State private var logAlertMessage = ""
     @State private var pickerDiagnostic = "Chưa mở trình chọn thư mục."
-    @State private var pickerCallbackReceived = false
 
     private func statusLine(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -49,7 +48,6 @@ struct DeviceScreen: View {
                         .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
                 }
                 Button {
-                    pickerCallbackReceived = false
                     pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn thư mục."
                     showFolderPicker = true
                 } label: {
@@ -211,7 +209,6 @@ struct DeviceScreen: View {
                 MiFitnessFolderPicker(
                     isPresented: $showFolderPicker,
                     onPick: { url in
-                        pickerCallbackReceived = true
                         pickerDiagnostic = "UIKit đã bàn giao thư mục: \(url.lastPathComponent). Đang kiểm tra quyền truy cập…"
                         folderStore.selectFolder(url)
                         pickerDiagnostic = "Đã nhận URL: \(url.lastPathComponent). Trạng thái quyền/thư mục: \(folderStore.folderStatus)"
