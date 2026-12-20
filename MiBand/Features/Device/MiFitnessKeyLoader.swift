@@ -346,7 +346,7 @@ extension KeyLoader {
                 file.lastPathComponent == "manifest.sqlite" &&
                 file.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList"
             let header = (try? readPrefix(of: file, count: 16)) ?? Data()
-            let hasSQLiteHeader = header.starts(with: Data("SQLite format 3\\0".utf8))
+            let hasSQLiteHeader = header.starts(with: Data("SQLite format 3\0".utf8))
             let hasBinaryPlistHeader = header.starts(with: Data("bplist00".utf8))
 
             if ext == "sqlite" || ext == "sqlite3" || ext == "db" || isKnownRegisterManifest || hasSQLiteHeader {
