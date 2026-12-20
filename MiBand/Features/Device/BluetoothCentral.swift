@@ -17,6 +17,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var devices: [DeviceCandidate] = []
     @Published private(set) var isScanning = false
     @Published private(set) var isConnecting = false
+    @Published private(set) var connectingDeviceID: UUID?
+    @Published private(set) var activePeripheralID: UUID?
     @Published private(set) var isConnected = false
     @Published private(set) var connectedName: String?
     @Published private(set) var connectionNote = "Chưa kết nối thiết bị."
@@ -113,6 +115,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
             connectionNote = "Bluetooth chưa sẵn sàng."
             return
         }
+        if isConnecting, activePeripheral?.identifier != candidate.id, let pending = activePeripheral {
+            clearConnectionTimeout()
+            central.cancelPeripheralConnection(pending)
+        }
         let alreadyLocal = activePeripheral?.identifier == candidate.id && candidate.peripheral.state == .connected
         let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
             .first(where: { $0.identifier == candidate.id })
@@ -123,6 +129,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         isNavigationConnectionRequested = false
         UserDefaults.standard.set(candidate.id.uuidString, forKey: Self.preferredPeripheralKey)
         activePeripheral = peripheral
+        activePeripheralID = candidate.id
         activeDeviceName = candidate.name
         connectedName = nil
         peripheral.delegate = self
@@ -134,6 +141,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         // to iOS through another app. Apple still requires this app to call connect()
         // to establish its own local CoreBluetooth connection.
         isConnecting = !alreadyLocal
+        connectingDeviceID = alreadyLocal ? nil : candidate.id
         isConnected = alreadyLocal
 
         if alreadyLocal {
@@ -156,6 +164,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                   self.isConnecting else { return }
             self.central.cancelPeripheralConnection(peripheral)
             self.isConnecting = false
+            self.connectingDeviceID = nil
             self.isConnected = false
             self.connectionNote = "iOS chưa hoàn tất kết nối BLE sau 20 giây. Hãy thử kết nối lại."
             self.channelNote = "Chưa mở được GATT vì kết nối BLE chưa hoàn tất."
@@ -681,6 +690,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
               let peripheral = peripherals.first else { return }
         activePeripheral = peripheral
+        activePeripheralID = peripheral.identifier
         activeDeviceName = peripheral.name
         peripheral.delegate = self
         connectedName = peripheral.name
@@ -701,8 +711,10 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         clearConnectionTimeout()
         activePeripheral = peripheral
+        activePeripheralID = peripheral.identifier
         activeDeviceName = peripheral.name ?? activeDeviceName
         isConnecting = false
+        connectingDeviceID = nil
         isConnected = true
         if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
@@ -716,10 +728,12 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         clearConnectionTimeout()
         if activePeripheral?.identifier == peripheral.identifier {
             activePeripheral = nil
+            activePeripheralID = nil
             activeDeviceName = nil
             connectedName = nil
         }
         isConnecting = false
+        connectingDeviceID = nil
         isConnected = false
         isNavigationConnectionRequested = false
         connectionNote = "Không kết nối được: \(error?.localizedDescription ?? "lỗi không xác định")."
@@ -735,6 +749,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             connectedName = nil
         }
         isConnecting = false
+        connectingDeviceID = nil
         isConnected = false
         resetProtocol()
         isNavigationConnectionRequested = false
