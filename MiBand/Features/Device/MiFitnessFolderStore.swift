@@ -39,11 +39,18 @@ final class MiFitnessFolderStore: ObservableObject {
     }
 
     private func inspectFolder(_ url: URL) {
+        if url.lastPathComponent == "manifest.sqlite",
+           url.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList" {
+            isRecognizedMiFitnessFolder = true
+            folderStatus = "Đã chọn manifest.sqlite. MiBand sẽ đọc Auth Key và kiểm tra dữ liệu phụ trợ nếu cần."
+            return
+        }
+
         do {
             let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
             let markers: Set<String> = [
                 "AppConfig", "com.xiaomi.miwear.deviceconfig",
-                "DataBase", "deviceAni", "MHWCache", "MIWDataLog"
+                "DataBase", "deviceAni", "MHWCahe", "MHWCache", "MIWDataLog"
             ]
             let found = !markers.isDisjoint(with: Set(names))
             isRecognizedMiFitnessFolder = found
