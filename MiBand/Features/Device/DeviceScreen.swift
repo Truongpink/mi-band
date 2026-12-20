@@ -207,41 +207,86 @@ struct DeviceScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
-            .fileImporter(
-                isPresented: $showFolderPicker,
-                allowedContentTypes: [.folder]
-            ) { result in
-                pickerCallbackReceived = true
-                switch result {
-                case .success(let url):
-                    pickerDiagnostic = "Picker trả về thư mục: \(url.lastPathComponent). Đang kiểm tra quyền truy cập…"
-                    folderStore.selectFolder(url)
-                    pickerDiagnostic = "Đã nhận URL: \(url.lastPathComponent). Trạng thái quyền/thư mục: \(folderStore.folderStatus)"
-                    if folderStore.hasSelectedFolder {
-                        bluetooth.importMiFitnessFolder(from: url)
-                    } else {
-                        bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục Mi Fitness.")
-                    }
-                case .failure(let error):
-                    pickerDiagnostic = "Picker báo lỗi: \(error.localizedDescription)"
-                    logAlertMessage = "Không mở được thư mục Mi Fitness: \(error.localizedDescription)"
-                    showLogAlert = true
-                }
-            }
-            .onChange(of: showFolderPicker) { isPresented in
-                if !isPresented {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                        if !pickerCallbackReceived {
-                            pickerDiagnostic = "Trình chọn đã đóng nhưng không gọi callback thành công/thất bại. iOS chưa bàn giao URL thư mục cho MiBand."
+            .sheet(isPresented: $showFolderPicker) {
+                MiFitnessFolderPicker(
+                    isPresented: $showFolderPicker,
+                    onPick: { url in
+                        pickerCallbackReceived = true
+                        pickerDiagnostic = "UIKit đã bàn giao thư mục: \(url.lastPathComponent). Đang kiểm tra quyền truy cập…"
+                        folderStore.selectFolder(url)
+                        pickerDiagnostic = "Đã nhận URL: \(url.lastPathComponent). Trạng thái quyền/thư mục: \(folderStore.folderStatus)"
+                        if folderStore.hasSelectedFolder {
+                            bluetooth.importMiFitnessFolder(from: url)
+                        } else {
+                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục Mi Fitness.")
                         }
+                    },
+                    onCancel: {
+                        pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
                     }
-                }
+                )
+                .ignoresSafeArea()
             }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
                 Button("Đóng", role: .cancel) {}
             } message: {
                 Text(logAlertMessage)
             }
+        }
+    }
+}
+
+// MARK: - Native iOS folder picker
+
+/// Uses Apple's UIKit document picker directly so the selected folder URL is
+/// delivered through UIDocumentPickerDelegate instead of SwiftUI fileImporter.
+private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.folder],
+            asCopy: false
+        )
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(
+        _ uiViewController: UIDocumentPickerViewController,
+        context: Context
+    ) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let parent: MiFitnessFolderPicker
+
+        init(parent: MiFitnessFolderPicker) {
+            self.parent = parent
+        }
+
+        func documentPicker(
+            _ controller: UIDocumentPickerViewController,
+            didPickDocumentsAt urls: [URL]
+        ) {
+            guard let folderURL = urls.first else {
+                parent.isPresented = false
+                parent.onCancel()
+                return
+            }
+            parent.isPresented = false
+            parent.onPick(folderURL)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.isPresented = false
+            parent.onCancel()
         }
     }
 }
