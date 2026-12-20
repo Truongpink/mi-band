@@ -132,8 +132,8 @@ struct DeviceScreen: View {
                             } else {
                                 ScrollView {
                                     LazyVStack(alignment: .leading, spacing: 6) {
-                                        ForEach(Array(bluetooth.diagnosticEvents.suffix(30).enumerated()), id: \.offset) { _, event in
-                                            Text(event)
+                                        ForEach(Array(bluetooth.diagnosticEvents.suffix(30).enumerated()), id: \.offset) { item in
+                                            Text(item.element)
                                                 .font(.system(.caption2, design: .monospaced))
                                                 .textSelection(.enabled)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
