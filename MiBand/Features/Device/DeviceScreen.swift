@@ -270,15 +270,22 @@ struct WatchOverviewScreen: View {
                         Text("Đồng hồ")
                             .font(.system(size: 34, weight: .bold))
                         Spacer(minLength: 8)
-                        HStack(spacing: 8) {
-                            Image(systemName: "applewatch").font(.headline)
-                            Text("Bands").font(.headline)
-                            Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                        Button {
+                            showConnectionSheet = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "applewatch").font(.headline)
+                                Text("Bands").font(.headline)
+                                Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                            }
+                            .foregroundStyle(.blue)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(.white, in: Capsule())
                         }
-                        .foregroundStyle(.blue)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(.white, in: Capsule())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Quản lý kết nối đồng hồ")
+                        .accessibilityHint("Mở màn hình quét và kết nối Mi Band")
                     }
 
                     HStack(alignment: .firstTextBaseline) {
