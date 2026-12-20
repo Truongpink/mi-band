@@ -309,6 +309,9 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                     asCopy: false
                 )
                 documentPicker.allowsMultipleSelection = false
+                // Match the full-screen presentation used by the verified UIKit
+                // folder-picker example for iOS 16/17. Avoid adaptive sheet behavior.
+                documentPicker.modalPresentationStyle = .overFullScreen
                 documentPicker.delegate = self
                 self.picker = documentPicker
                 self.parent.onEvent("Đã tạo picker thư mục; đang mở Files từ giao diện chính.")
