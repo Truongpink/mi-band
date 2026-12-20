@@ -654,6 +654,8 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         activeDeviceName = peripheral.name
         peripheral.delegate = self
         connectedName = peripheral.name
+        isConnected = peripheral.state == .connected
+        isConnecting = peripheral.state == .connecting
         loadSavedAuthKey()
         if authKey == nil { applyBestImportedKeyIfPossible() }
         if peripheral.state == .connected {
