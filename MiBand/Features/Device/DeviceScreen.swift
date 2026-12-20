@@ -363,7 +363,7 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                 finish(cancelled: true)
                 return
             }
-            picker = nil
+            endPickerSession()
             parent.isPresented = false
             parent.onEvent("Delegate đã nhận URL thư mục: \(folderURL.lastPathComponent).")
             parent.onPick(folderURL)
