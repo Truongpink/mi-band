@@ -21,7 +21,8 @@ struct DeviceScreen: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
+            ScrollView {
+                VStack(spacing: 20) {
                 Image(systemName: folderStore.hasSelectedFolder ? "folder.badge.gearshape" : "folder")
                     .font(.system(size: 52, weight: .light))
                     .foregroundStyle(.blue)
@@ -86,7 +87,7 @@ struct DeviceScreen: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(device.name)
                                             .font(.subheadline.weight(.semibold))
-                                        Text("RSSI: \(device.rssi.map(String.init) ?? "—") dBm")
+                                        Text("RSSI: \(device.rssi.map { String($0) } ?? "—") dBm")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -137,10 +138,10 @@ struct DeviceScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Spacer(minLength: 0)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
