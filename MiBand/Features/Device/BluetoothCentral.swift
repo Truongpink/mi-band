@@ -32,6 +32,17 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var deviceInfoNote = "Chưa đọc thông tin thiết bị."
     private var importedKeys: [BandKey] = []
     @Published private(set) var keyImportStatus = "Chưa chọn thư mục Mi Fitness."
+    @Published private(set) var diagnosticEvents: [String] = []
+
+    private func logEvent(_ name: String, _ detail: String) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        diagnosticEvents.append("[\(formatter.string(from: Date()))] \(name): \(detail)")
+        if diagnosticEvents.count > 80 {
+            diagnosticEvents.removeFirst(diagnosticEvents.count - 80)
+        }
+    }
 
     private static let xiaomiService = CBUUID(string: "FE95")
     private static let rxUUID = CBUUID(string: "005E")
@@ -96,6 +107,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
         devices.removeAll()
         isScanning = true
+        logEvent("scan_started", "centralState=\(central.state.rawValue)")
         stateText = "Đang quét thiết bị BLE lân cận…"
         central.scanForPeripherals(withServices: nil, options: [
             CBCentralManagerScanOptionAllowDuplicatesKey: false
@@ -116,6 +128,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             return
         }
         if let previous = activePeripheral, previous.identifier != candidate.id {
+            logEvent("previous_connection_cancelled", "id=\(previous.identifier.uuidString)")
             clearConnectionTimeout()
             central.cancelPeripheralConnection(previous)
         }
@@ -123,6 +136,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
             .first(where: { $0.identifier == candidate.id })
         let peripheral = systemConnected ?? candidate.peripheral
+        logEvent("connect_requested", "name=\(candidate.name); id=\(candidate.id.uuidString); candidateState=\(candidate.peripheral.state.rawValue); systemConnectedMatch=\(systemConnected != nil); selectedState=\(peripheral.state.rawValue)")
 
         stopScan()
         resetProtocol()
@@ -149,6 +163,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         } else {
             connectionNote = "Đang yêu cầu iOS mở kết nối BLE riêng…"
             central.connect(peripheral, options: nil)
+            logEvent("connect_api_called", "id=\(peripheral.identifier.uuidString); state=\(peripheral.state.rawValue)")
             startConnectionTimeout(for: peripheral)
         }
     }
@@ -162,6 +177,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                   let peripheral,
                   self.activePeripheral?.identifier == peripheral.identifier,
                   self.isConnecting else { return }
+            self.logEvent("connect_timeout", "id=\(peripheral.identifier.uuidString); state=\(peripheral.state.rawValue)")
             self.central.cancelPeripheralConnection(peripheral)
             self.isConnecting = false
             self.connectingDeviceID = nil
@@ -520,6 +536,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         txSequence = 0
         receiveBuffer.removeAll()
         connectionNote = "Đã mở kênh FE95. Đang thương lượng phiên Xiaomi V2…"
+        logEvent("xiaomi_v2_handshake_started", "session config sent")
         sendFrame(MiFrame.encode(kind: MiFrame.kindSessionConfig, seq: 0, payload: MiFrame.startSessionPayload))
     }
 
@@ -580,6 +597,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             switch packet.kind {
             case MiFrame.kindSessionConfig:
                 sessionReady = true
+                logEvent("xiaomi_v2_session_ready", "session config accepted")
                 connectionNote = "Đã thương lượng phiên Xiaomi V2."
                 if authKey != nil {
                     startAuthentication()
@@ -637,7 +655,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if type == MiAuth.commandTypeAuth && subtype == MiAuth.subtypeAuth {
             isAuthenticated = true
             isAuthenticating = false
-            authStatus = "Xác thực Xiaomi thành công. Đang đọc pin và thông tin thiết bị…"
+            logEvent("xiaomi_v2_authenticated", "authentication accepted; secret omitted")
+            authStatus = "Xác thực Xiaomi thành công." Đang đọc pin và thông tin thiết bị…"
             isNavigationConnectionRequested = false
             sendCommand(MiAuth.batteryCommand(), encrypted: true)
             sendCommand(MiAuth.systemGet(2), encrypted: true)
@@ -667,6 +686,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
 extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        logEvent("central_state", "state=\(central.state.rawValue)")
         switch central.state {
         case .poweredOn:
             stateText = "Bluetooth đã bật. Có thể tìm thiết bị."
@@ -705,11 +725,17 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        let isNew = !devices.contains(where: { $0.id == peripheral.identifier })
         addCandidate(peripheral, rssi: RSSI.intValue, advertisedName: name)
+        if isNew { logEvent("device_discovered", "name=\(peripheral.name ?? name ?? "Unknown"); id=\(peripheral.identifier.uuidString); rssi=\(RSSI)") }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        guard activePeripheral?.identifier == peripheral.identifier else { return }
+        guard activePeripheral?.identifier == peripheral.identifier else {
+            logEvent("did_connect_ignored", "unexpected id=\(peripheral.identifier.uuidString)")
+            return
+        }
+        logEvent("did_connect", "name=\(peripheral.name ?? "Unknown"); id=\(peripheral.identifier.uuidString)")
         clearConnectionTimeout()
         activePeripheral = peripheral
         activePeripheralID = peripheral.identifier
@@ -726,7 +752,11 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        guard activePeripheral?.identifier == peripheral.identifier else { return }
+        guard activePeripheral?.identifier == peripheral.identifier else {
+            logEvent("did_fail_ignored", "unexpected id=\(peripheral.identifier.uuidString)")
+            return
+        }
+        logEvent("did_fail_to_connect", "id=\(peripheral.identifier.uuidString); error=\(error?.localizedDescription ?? "nil")")
         clearConnectionTimeout()
         activePeripheral = nil
         activePeripheralID = nil
@@ -742,7 +772,11 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        guard activePeripheral?.identifier == peripheral.identifier else { return }
+        guard activePeripheral?.identifier == peripheral.identifier else {
+            logEvent("did_disconnect_ignored", "unexpected id=\(peripheral.identifier.uuidString)")
+            return
+        }
+        logEvent("did_disconnect", "id=\(peripheral.identifier.uuidString); error=\(error?.localizedDescription ?? "nil")")
         clearConnectionTimeout()
         activePeripheral = nil
         activePeripheralID = nil
@@ -761,24 +795,29 @@ extension BluetoothCentral: CBCentralManagerDelegate {
 extension BluetoothCentral: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         if let error {
+            logEvent("discover_services_failed", error.localizedDescription)
             channelNote = "Đọc dịch vụ thất bại: \(error.localizedDescription)"
             return
         }
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.xiaomiService }) else {
+            logEvent("FE95_not_found", "services=\(peripheral.services?.map { $0.uuid.uuidString }.joined(separator: ",") ?? "none")")
             channelNote = "Không tìm thấy dịch vụ Xiaomi FE95."
             return
         }
+        logEvent("FE95_found", "service=\(service.uuid.uuidString)")
         peripheral.discoverCharacteristics([Self.rxUUID, Self.txUUID], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         if let error {
+            logEvent("discover_characteristics_failed", error.localizedDescription)
             channelNote = "Đọc đặc tính thất bại: \(error.localizedDescription)"
             return
         }
         let characteristics = service.characteristics ?? []
         rxCharacteristic = characteristics.first(where: { $0.uuid == Self.rxUUID })
         txCharacteristic = characteristics.first(where: { $0.uuid == Self.txUUID })
+        logEvent("characteristics_discovered", "RX=\(rxCharacteristic != nil); TX=\(txCharacteristic != nil); UUIDs=\(characteristics.map { $0.uuid.uuidString }.joined(separator: ","))")
         guard let rx = rxCharacteristic, let tx = txCharacteristic else {
             channelNote = "FE95 có mặt nhưng thiếu RX 005E hoặc TX 005F."
             return
@@ -797,16 +836,22 @@ extension BluetoothCentral: CBPeripheralDelegate {
             return
         }
         channelNote = "Tìm thấy kênh BLE V2 FE95 / 005E / 005F. Đang bật nhận dữ liệu…"
+        logEvent("rx_tx_found", "enabling RX notify")
         peripheral.setNotifyValue(true, for: rx)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == Self.rxUUID else { return }
         if let error {
+            logEvent("rx_notify_failed", error.localizedDescription)
             channelNote = "Không bật được RX notify: \(error.localizedDescription)"
             return
         }
-        guard characteristic.isNotifying else { return }
+        guard characteristic.isNotifying else {
+            logEvent("rx_notify_inactive", "isNotifying=false")
+            return
+        }
+        logEvent("rx_notify_enabled", "RX 005E")
         channelNote = "RX notify đã bật. Đang khởi tạo phiên Xiaomi V2…"
         startSession()
     }
