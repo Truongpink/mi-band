@@ -68,7 +68,7 @@ struct DeviceScreen: View {
                             Button {
                                 bluetooth.startWatchScan()
                             } label: {
-                                Label(bluetooth.isScanning ? "Quét lại" : "Quét thiết bị", systemImage: "dot.radiowaves.left.and.right")
+                                Label(bluetooth.isScanning ? "Quét lại" : "Tìm đồng hồ đã kết nối", systemImage: "dot.radiowaves.left.and.right")
                             }
                             .buttonStyle(.borderedProminent)
 
@@ -155,11 +155,11 @@ struct DeviceScreen: View {
                         if let firmware = bluetooth.firmwareVersion {
                             statusLine("Firmware", firmware)
                         }
-                        if bluetooth.isConnected {
+                        if bluetooth.isConnected || bluetooth.isConnecting {
                             Button(role: .destructive) {
                                 bluetooth.disconnect()
                             } label: {
-                                Label("Ngắt kết nối", systemImage: "xmark.circle")
+                                Label(bluetooth.isConnecting ? "Hủy yêu cầu kết nối" : "Ngắt kết nối", systemImage: "xmark.circle")
                             }
                             .buttonStyle(.bordered)
                         }
