@@ -149,6 +149,13 @@ final class BluetoothCentral: NSObject, ObservableObject {
         central.cancelPeripheralConnection(peripheral)
     }
 
+    func forgetMiFitnessFolder() {
+        UserDefaults.standard.removeObject(forKey: Self.miFitnessBookmarkKey)
+        importedKeys = []
+        pendingImportedKey = nil
+        keyImportStatus = "Đã quên thư mục Mi Fitness."
+    }
+
     func reportKeyImportError(_ message: String) {
         keyImportStatus = message
     }
