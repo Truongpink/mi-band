@@ -320,7 +320,7 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
                     return
                 }
 
-                let sqliteType = UTType(filenameExtension: "sqlite") ?? .database
+                let sqliteType = UTType.data
                 let documentPicker = UIDocumentPickerViewController(
                     forOpeningContentTypes: [sqliteType],
                     asCopy: false
