@@ -330,7 +330,12 @@ extension KeyLoader {
         var plistCount = 0
         var xmlCount = 0
         var otherCount = 0
-        var discoveredKeys = try load(from: url)
+        var discoveredKeys: [BandKey] = []
+        do {
+            discoveredKeys = try load(from: url)
+        } catch Failure.noManifest {
+            // A valid export may store credentials in another supported structured file or database.
+        }
         let maximumStructuredFileSize: Int64 = 12 * 1024 * 1024
 
         for file in files {
