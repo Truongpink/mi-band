@@ -337,6 +337,8 @@ extension KeyLoader {
             discoveredKeys = try load(from: url)
         } catch Failure.noManifest {
             // A valid export may store credentials in another supported structured file or database.
+        } catch Failure.noKeys {
+            // Continue scanning the remaining files even when the known manifest has no key entries.
         }
         let maximumStructuredFileSize: Int64 = 12 * 1024 * 1024
 
