@@ -16,6 +16,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var stateText = "Đang khởi tạo Bluetooth…"
     @Published private(set) var devices: [DeviceCandidate] = []
     @Published private(set) var isScanning = false
+    @Published private(set) var isConnecting = false
+    @Published private(set) var isConnected = false
     @Published private(set) var connectedName: String?
     @Published private(set) var connectionNote = "Chưa kết nối thiết bị."
     @Published private(set) var channelNote = "Chưa kiểm tra dịch vụ FE95."
@@ -83,7 +85,32 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if central.state == .poweredOn { stateText = "Đã dừng tìm kiếm." }
     }
 
+    /// Broad discovery for the Watch tab; navigation keeps its existing FE95-filtered scan.
+    func startWatchScan() {
+        guard central.state == .poweredOn else {
+            stateText = "Bluetooth chưa sẵn sàng."
+            return
+        }
+        devices.removeAll()
+        isScanning = true
+        stateText = "Đang quét thiết bị BLE lân cận…"
+        central.scanForPeripherals(withServices: nil, options: [
+            CBCentralManagerScanOptionAllowDuplicatesKey: false
+        ])
+    }
+
+    func disconnect() {
+        stopScan()
+        guard let peripheral = activePeripheral else { return }
+        connectionNote = "Đang ngắt kết nối phiên BLE của tab Đồng hồ…"
+        central.cancelPeripheralConnection(peripheral)
+    }
+
     func connect(_ candidate: DeviceCandidate) {
+        guard central.state == .poweredOn else {
+            connectionNote = "Bluetooth chưa sẵn sàng."
+            return
+        }
         let alreadyLocal = activePeripheral?.identifier == candidate.id && candidate.peripheral.state == .connected
         let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
             .first(where: { $0.identifier == candidate.id })
@@ -101,6 +128,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if authKey == nil { applyBestImportedKeyIfPossible() }
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
+        isConnecting = !alreadyLocal && peripheral.state != .connected
+        isConnected = alreadyLocal || peripheral.state == .connected
 
         if alreadyLocal {
             peripheral.discoverServices([Self.xiaomiService])
@@ -598,6 +627,8 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             if pendingNavigation != nil { connectForPendingNavigation() }
         case .poweredOff:
             stateText = "Bluetooth đang tắt."
+            isConnecting = false
+            isConnected = false
             isNavigationConnectionRequested = false
         case .unauthorized: stateText = "Ứng dụng chưa được cấp quyền Bluetooth."
         case .unsupported: stateText = "Thiết bị này không hỗ trợ Bluetooth LE."
@@ -631,6 +662,8 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         activePeripheral = peripheral
         activeDeviceName = peripheral.name ?? activeDeviceName
+        isConnecting = false
+        isConnected = true
         if pendingNavigation != nil { isNavigationConnectionRequested = true }
         peripheral.delegate = self
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
@@ -645,6 +678,8 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             activeDeviceName = nil
             connectedName = nil
         }
+        isConnecting = false
+        isConnected = false
         isNavigationConnectionRequested = false
         connectionNote = "Không kết nối được: \(error?.localizedDescription ?? "lỗi không xác định")."
         channelNote = "Chưa đọc được GATT."
@@ -657,6 +692,8 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             activeDeviceName = nil
             connectedName = nil
         }
+        isConnecting = false
+        isConnected = false
         resetProtocol()
         isNavigationConnectionRequested = false
         connectionNote = error.map { "Đã ngắt kết nối: \($0.localizedDescription)" } ?? "Thiết bị đã ngắt kết nối."
