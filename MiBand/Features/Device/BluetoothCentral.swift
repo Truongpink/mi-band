@@ -550,6 +550,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
         phoneNonce = nonce
         isAuthenticating = true
+        logEvent("xiaomi_authentication_started", "nonce exchange started; key omitted")
         authStatus = "Đang xác thực Xiaomi…"
         sendCommand(MiAuth.nonceCommand(phoneNonce: phoneNonce), encrypted: false)
     }
@@ -643,6 +644,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 watchHmac: watchHmac,
                 deviceName: "Mi Band Navigator"
             ) else {
+                logEvent("xiaomi_auth_rejected", "band nonce response did not validate with selected key")
                 authStatus = "Auth key không khớp với vòng. Kiểm tra lại khóa từ Mi Fitness."
                 isAuthenticating = false
                 return
