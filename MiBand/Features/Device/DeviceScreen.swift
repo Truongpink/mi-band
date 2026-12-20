@@ -124,6 +124,27 @@ struct DeviceScreen: View {
                         statusLine("Xác thực", bluetooth.authStatus)
                         statusLine("Mi Fitness", bluetooth.keyImportStatus)
 
+                        DisclosureGroup("Nhật ký kết nối BLE (\(bluetooth.diagnosticEvents.count))") {
+                            if bluetooth.diagnosticEvents.isEmpty {
+                                Text("Chưa có sự kiện. Hãy quét và thử kết nối Mi Band 9.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ScrollView {
+                                    LazyVStack(alignment: .leading, spacing: 6) {
+                                        ForEach(Array(bluetooth.diagnosticEvents.suffix(30).enumerated()), id: \.offset) { _, event in
+                                            Text(event)
+                                                .font(.system(.caption2, design: .monospaced))
+                                                .textSelection(.enabled)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                    }
+                                }
+                                .frame(maxHeight: 190)
+                            }
+                        }
+                        .font(.footnote.weight(.semibold))
+
                         if let battery = bluetooth.batteryLevel {
                             Label("Pin thực tế: \(battery)%", systemImage: "battery.100percent")
                                 .font(.subheadline.weight(.semibold))
