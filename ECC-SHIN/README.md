@@ -29,6 +29,15 @@ ECC Shin Universal chuyển bộ khung ECC Shin từ cấu hình cá nhân/ChatG
 ## Các quy tắc cốt lõi
 **Verify First – Act Second.** **ASK mặc định đối với thay đổi.** Một phê duyệt chỉ áp dụng cho hành động, phạm vi và tài nguyên được nêu. Không giả vờ đã thực hiện hoặc xác minh. Ưu tiên thay đổi nhỏ và bảo toàn hành vi hiện có.
 
+## Phương pháp kỹ thuật dựa trên bằng chứng
+
+ECC Shin áp dụng nguyên tắc Research – Prove – Act – Validate:
+- Nghiên cứu mã nguồn, luồng xử lý, dữ liệu gốc và tài liệu chuyên môn trước khi sửa.
+- Chỉ thay đổi khi nguyên nhân và phương án có bằng chứng đủ hỗ trợ.
+- Không dùng thử-sai hoặc thay đổi tạm thời để dò lỗi.
+- Vẫn build và kiểm thử sau sửa khi phù hợp, được phép và có môi trường; đây là kiểm chứng kết quả, không phải dò tìm nguyên nhân.
+- Phân biệt rõ điều đã nghiên cứu, đã triển khai, đã kiểm chứng và phần chưa thể kiểm tra.
+
 ## Giới hạn và tương thích
 - Không có prompt nào có thể nâng quyền của AI, ghi đè system/developer instructions, vô hiệu hóa chính sách nền tảng hoặc tạo ra công cụ không tồn tại.
 - Tên trường cài đặt khác nhau theo nền tảng; nếu không có System Instructions, dùng Project/Workspace/Custom Instructions hoặc dán master prompt vào đầu phiên.
