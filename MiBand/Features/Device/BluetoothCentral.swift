@@ -218,6 +218,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             }
         }
 
+        let finalBookmarkNote = bookmarkNote
         Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
                 () -> Result<MiFitnessScanReport, Error> in
@@ -232,7 +233,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             switch result {
             case .success(let report):
                 self.importedKeys = report.keys
-                let scanSummary = report.summary + bookmarkNote
+                let scanSummary = report.summary + finalBookmarkNote
                 if report.keys.count == 1 {
                     self.pendingImportedKey = report.keys[0]
                     self.keyImportStatus = scanSummary + " Đã tìm thấy một khóa; sẽ ghép với đồng hồ khi xác định được thiết bị."
@@ -248,7 +249,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 self.logEvent("mi_fitness_folder_scanned", "files=\(report.fileCount); sqlite=\(report.sqliteCount); json=\(report.jsonCount); plist=\(report.plistCount); xml=\(report.xmlCount); other=\(report.otherCount); unreadable=\(report.unreadableCount); keys=\(report.keys.count)")
             case .failure(let error):
                 self.importedKeys = []
-                self.keyImportStatus = "Không quét được thư mục ‘\(url.lastPathComponent)’: \(error.localizedDescription).\(bookmarkNote)"
+                self.keyImportStatus = "Không quét được thư mục ‘\(url.lastPathComponent)’: \(error.localizedDescription).\(finalBookmarkNote)"
                 self.logEvent("mi_fitness_folder_scan_failed", error.localizedDescription)
             }
         }
