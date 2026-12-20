@@ -7,19 +7,16 @@ private enum MainTab: Hashable {
 }
 
 struct ContentView: View {
-    @StateObject private var navigation = NavigationViewModel()
-    @StateObject private var bluetooth = BluetoothCentral()
-    @StateObject private var watchBluetooth = BluetoothCentral(restoreIdentifier: "com.truongpink.MiBand.watch.central")
-    @StateObject private var miFitnessFolder = MiFitnessFolderStore()
+    @ObservedObject var services: AppServices
     @State private var selectedTab: MainTab = .watch
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            WatchOverviewScreen(folderStore: miFitnessFolder, bluetooth: watchBluetooth)
+            WatchOverviewScreen(folderStore: services.miFitnessFolder, bluetooth: services.watchBluetooth)
                 .tag(MainTab.watch)
                 .tabItem { Label("Đồng hồ", systemImage: "applewatch") }
 
-            NavigationScreen(viewModel: navigation, bluetooth: bluetooth)
+            NavigationScreen(viewModel: services.navigation, bluetooth: services.bluetooth)
                 .tag(MainTab.navigation)
                 .tabItem { Label("Dẫn đường", systemImage: "location.north.fill") }
 
