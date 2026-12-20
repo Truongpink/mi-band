@@ -8,6 +8,8 @@ struct DeviceScreen: View {
     @State private var showFolderPicker = false
     @State private var showLogAlert = false
     @State private var logAlertMessage = ""
+    @State private var pickerDiagnostic = "Chưa mở trình chọn thư mục."
+    @State private var pickerCallbackReceived = false
 
     private func statusLine(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -34,6 +36,11 @@ struct DeviceScreen: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                Text(pickerDiagnostic)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .textSelection(.enabled)
                 if let name = folderStore.folderName {
                     Label(name, systemImage: "folder.fill")
                         .font(.subheadline.weight(.medium))
@@ -42,6 +49,8 @@ struct DeviceScreen: View {
                         .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
                 }
                 Button {
+                    pickerCallbackReceived = false
+                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn thư mục."
                     showFolderPicker = true
                 } label: {
                     Label(folderStore.hasSelectedFolder ? "Chọn lại toàn bộ thư mục" : "Chọn toàn bộ thư mục Mi Fitness", systemImage: "folder")
@@ -202,13 +211,30 @@ struct DeviceScreen: View {
                 isPresented: $showFolderPicker,
                 allowedContentTypes: [.folder]
             ) { result in
+                pickerCallbackReceived = true
                 switch result {
                 case .success(let url):
+                    pickerDiagnostic = "Picker trả về thư mục: \(url.lastPathComponent). Đang kiểm tra quyền truy cập…"
                     folderStore.selectFolder(url)
-                    bluetooth.importMiFitnessFolder(from: url)
+                    pickerDiagnostic = "Đã nhận URL: \(url.lastPathComponent). Trạng thái quyền/thư mục: \(folderStore.folderStatus)"
+                    if folderStore.hasSelectedFolder {
+                        bluetooth.importMiFitnessFolder(from: url)
+                    } else {
+                        bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục Mi Fitness.")
+                    }
                 case .failure(let error):
+                    pickerDiagnostic = "Picker báo lỗi: \(error.localizedDescription)"
                     logAlertMessage = "Không mở được thư mục Mi Fitness: \(error.localizedDescription)"
                     showLogAlert = true
+                }
+            }
+            .onChange(of: showFolderPicker) { isPresented in
+                if !isPresented {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        if !pickerCallbackReceived {
+                            pickerDiagnostic = "Trình chọn đã đóng nhưng không gọi callback thành công/thất bại. iOS chưa bàn giao URL thư mục cho MiBand."
+                        }
+                    }
                 }
             }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
