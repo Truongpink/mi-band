@@ -709,6 +709,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard activePeripheral?.identifier == peripheral.identifier else { return }
         clearConnectionTimeout()
         activePeripheral = peripheral
         activePeripheralID = peripheral.identifier
