@@ -44,12 +44,19 @@ struct DeviceScreen: View {
                 Button {
                     showFolderPicker = true
                 } label: {
-                    Label(folderStore.hasSelectedFolder ? "Chọn lại thư mục" : "Chọn thư mục Mi Fitness", systemImage: "folder")
+                    Label(folderStore.hasSelectedFolder ? "Chọn lại toàn bộ thư mục" : "Chọn toàn bộ thư mục Mi Fitness", systemImage: "folder")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                 }
                 .buttonStyle(.borderedProminent)
                 if folderStore.hasSelectedFolder {
+                    Button {
+                        bluetooth.rescanSavedMiFitnessFolder()
+                    } label: {
+                        Label("Quét lại toàn bộ thư mục", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
+
                     Button(role: .destructive) {
                         folderStore.forgetFolder()
                         bluetooth.forgetMiFitnessFolder()
@@ -57,7 +64,7 @@ struct DeviceScreen: View {
                         Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
                 }
-                Text("Thư mục Mi Fitness cung cấp dữ liệu xác thực. Trạng thái kết nối Bluetooth và Xiaomi được kiểm tra riêng bên dưới.")
+                Text("MiBand tự duyệt toàn bộ thư mục và các thư mục con để tìm dữ liệu thiết bị, Auth Key và cơ sở dữ liệu được hỗ trợ. Không cần chọn từng file. Dữ liệu Bluetooth và xác thực Xiaomi được báo riêng.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
