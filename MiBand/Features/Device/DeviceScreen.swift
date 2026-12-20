@@ -198,15 +198,18 @@ struct DeviceScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
-            .background {
-                MiFitnessFolderPickerLauncher(
-                    isPresented: $showFolderPicker,
-                    onPick: { url in
-                        folderStore.selectFolder(url)
-                        bluetooth.importMiFitnessFolder(from: url)
-                    }
-                )
-                .frame(width: 0, height: 0)
+            .fileImporter(
+                isPresented: $showFolderPicker,
+                allowedContentTypes: [.folder]
+            ) { result in
+                switch result {
+                case .success(let url):
+                    folderStore.selectFolder(url)
+                    bluetooth.importMiFitnessFolder(from: url)
+                case .failure(let error):
+                    logAlertMessage = "Không mở được thư mục Mi Fitness: \(error.localizedDescription)"
+                    showLogAlert = true
+                }
             }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
                 Button("Đóng", role: .cancel) {}
@@ -214,95 +217,6 @@ struct DeviceScreen: View {
                 Text(logAlertMessage)
             }
         }
-    }
-}
-
-private struct MiFitnessFolderPickerLauncher: UIViewControllerRepresentable {
-    @Binding var isPresented: Bool
-    let onPick: (URL) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIViewController(context: Context) -> FolderPickerPresenterController {
-        FolderPickerPresenterController()
-    }
-
-    func updateUIViewController(_ presenter: FolderPickerPresenterController, context: Context) {
-        context.coordinator.parent = self
-        context.coordinator.presenter = presenter
-        if isPresented {
-            presenter.requestFolderPicker { [weak coordinator = context.coordinator] in
-                coordinator?.presentPicker()
-            }
-        }
-    }
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        var parent: MiFitnessFolderPickerLauncher
-        weak var presenter: FolderPickerPresenterController?
-
-        init(_ parent: MiFitnessFolderPickerLauncher) { self.parent = parent }
-
-        func presentPicker() {
-            guard let presenter, presenter.presentedViewController == nil else { return }
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
-            picker.delegate = self
-            picker.allowsMultipleSelection = false
-            presenter.present(picker, animated: true)
-        }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            let selectedURL = urls.count == 1 ? urls.first : nil
-            parent.isPresented = false
-            controller.dismiss(animated: true) { [weak self] in
-                self?.presenter?.folderPickerDidFinish()
-                if let selectedURL { self?.parent.onPick(selectedURL) }
-            }
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            parent.isPresented = false
-            controller.dismiss(animated: true) { [weak self] in
-                self?.presenter?.folderPickerDidFinish()
-            }
-        }
-    }
-}
-
-private final class FolderPickerPresenterController: UIViewController {
-    private var hasPendingPresentation = false
-    private var presentationAction: (() -> Void)?
-
-    override func loadView() {
-        let view = UIView(frame: .zero)
-        view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
-        self.view = view
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        presentWhenReady()
-    }
-
-    func requestFolderPicker(_ action: @escaping () -> Void) {
-        guard !hasPendingPresentation, presentedViewController == nil else { return }
-        hasPendingPresentation = true
-        presentationAction = action
-        presentWhenReady()
-    }
-
-    func folderPickerDidFinish() {
-        hasPendingPresentation = false
-        presentationAction = nil
-    }
-
-    private func presentWhenReady() {
-        guard hasPendingPresentation, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
-        let action = presentationAction
-        hasPendingPresentation = false
-        presentationAction = nil
-        action?()
     }
 }
 
