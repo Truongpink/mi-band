@@ -264,14 +264,25 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
     }
 
     static func dismantleUIViewController(_ presenter: UIViewController, coordinator: Coordinator) {
-        coordinator.dismissPicker()
+        // Do not dismiss an active system picker just because SwiftUI rebuilds
+        // or detaches this zero-sized representable while Files is on screen.
+        coordinator.parent.onEvent("SwiftUI tháo presenter; giữ phiên chọn thư mục đang hoạt động.")
     }
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        // UIDocumentPickerViewController.delegate is weak. Keep the coordinator
+        // alive independently of SwiftUI's representable lifecycle until the
+        // picker reports selection or cancellation.
+        private static var activeCoordinator: Coordinator?
+
         var parent: MiFitnessFolderPickerPresenter
         private weak var presenter: UIViewController?
         private var picker: UIDocumentPickerViewController?
         private var isPresentationPending = false
+
+        deinit {
+            parent.onEvent("Coordinator đã giải phóng.")
+        }
 
         init(parent: MiFitnessFolderPickerPresenter) {
             self.parent = parent
@@ -314,7 +325,8 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                 documentPicker.modalPresentationStyle = .overFullScreen
                 documentPicker.delegate = self
                 self.picker = documentPicker
-                self.parent.onEvent("Đã tạo picker thư mục; đang mở Files từ giao diện chính.")
+                Self.activeCoordinator = self
+                self.parent.onEvent("Picker created; Coordinator được giữ sống; delegate đã gắn.")
                 anchor.present(documentPicker, animated: true) {
                     self.parent.onEvent("Files đã được trình bày. Hãy chọn thư mục gốc rồi nhấn Mở.")
                 }
@@ -336,9 +348,11 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
             return root
         }
 
-        func dismissPicker() {
-            picker?.dismiss(animated: false)
+        private func endPickerSession() {
             picker = nil
+            if Self.activeCoordinator === self {
+                Self.activeCoordinator = nil
+            }
         }
 
         func documentPicker(
@@ -360,7 +374,7 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
         }
 
         private func finish(cancelled: Bool) {
-            picker = nil
+            endPickerSession()
             parent.isPresented = false
             if cancelled { parent.onCancel() }
         }
