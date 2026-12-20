@@ -274,9 +274,11 @@ struct MiFitnessScanReport {
     let otherCount: Int
     let unreadableCount: Int
     let skippedLargeCount: Int
+    let manifestDiagnostic: String?
 
     var summary: String {
-        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount), file cấu trúc quá lớn bỏ qua \(skippedLargeCount). Tìm thấy \(keys.count) Auth Key đúng định dạng (chưa xác thực với đồng hồ)."
+        let detail = manifestDiagnostic.map { " Chi tiết manifest: \($0)" } ?? ""
+        return "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount), file cấu trúc quá lớn bỏ qua \(skippedLargeCount). Tìm thấy \(keys.count) Auth Key đúng định dạng (chưa xác thực với đồng hồ)." + detail
     }
 }
 
@@ -333,15 +335,18 @@ extension KeyLoader {
         var otherCount = 0
         var skippedLargeCount = 0
         var discoveredKeys: [BandKey] = []
+        var manifestDiagnostic: String?
         do {
             discoveredKeys = try load(from: url)
         } catch Failure.noManifest {
             // A valid export may store credentials in another supported structured file or database.
-        } catch Failure.noKeys {
-            // Continue scanning the remaining files even when the known manifest has no key entries.
-        } catch Failure.unreadable {
+        } catch Failure.noKeys(let diagnostics) {
+            // Preserve safe structural details so missing data/ files can be diagnosed on-device.
+            manifestDiagnostic = diagnostics
+        } catch Failure.unreadable(let reason) {
             // One damaged or unsupported manifest must not prevent inspection of other files.
             unreadableCount += 1
+            manifestDiagnostic = reason
         }
         let maximumStructuredFileSize: Int64 = 12 * 1024 * 1024
 
@@ -397,7 +402,8 @@ extension KeyLoader {
             xmlCount: xmlCount,
             otherCount: otherCount,
             unreadableCount: unreadableCount,
-            skippedLargeCount: skippedLargeCount
+            skippedLargeCount: skippedLargeCount,
+            manifestDiagnostic: manifestDiagnostic
         )
     }
 
