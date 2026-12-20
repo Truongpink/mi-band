@@ -96,16 +96,23 @@ struct DeviceScreen: View {
                                     Button {
                                         bluetooth.connect(device)
                                     } label: {
-                                        if bluetooth.isConnecting {
+                                        if bluetooth.connectingDeviceID == device.id {
                                             ProgressView()
                                                 .frame(minWidth: 72)
                                         } else {
-                                            Text(bluetooth.isAuthenticated ? "Đã xác thực" : bluetooth.isConnected ? "BLE đã mở" : "Kết nối")
-                                                .frame(minWidth: 72)
+                                            Text(
+                                                bluetooth.activePeripheralID == device.id
+                                                    ? (bluetooth.isAuthenticated ? "Đã xác thực" : bluetooth.isConnected ? "BLE đã mở" : "Kết nối")
+                                                    : "Kết nối"
+                                            )
+                                            .frame(minWidth: 72)
                                         }
                                     }
                                     .buttonStyle(.bordered)
-                                    .disabled(bluetooth.isConnecting || bluetooth.isConnected)
+                                    .disabled(
+                                        bluetooth.connectingDeviceID == device.id ||
+                                        (bluetooth.activePeripheralID == device.id && bluetooth.isConnected)
+                                    )
                                 }
                                 Divider()
                             }
