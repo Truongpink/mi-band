@@ -281,7 +281,7 @@ struct WatchOverviewScreen: View {
                     }
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(bluetooth.isAuthenticated ? "Đã xác thực Mi Band" : bluetooth.isConnected ? "Đang xác thực Xiaomi" : folderStore.hasSelectedFolder ? "Đã chọn thư mục · Chưa kết nối" : "Chưa kết nối đồng hồ")
+                        Text(bluetooth.isAuthenticated ? "Đã xác thực Mi Band" : bluetooth.isConnected ? "BLE đã kết nối · Chưa xác thực" : folderStore.hasSelectedFolder ? "Đã chọn thư mục · Chưa kết nối" : "Chưa kết nối đồng hồ")
                             .font(.system(size: 20, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -291,7 +291,7 @@ struct WatchOverviewScreen: View {
                             systemImage: bluetooth.isAuthenticated ? "checkmark.seal.fill" : folderStore.hasSelectedFolder ? "folder.badge.checkmark" : "ellipsis.circle"
                         )
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(folderStore.hasSelectedFolder ? Color.orange : Color.secondary)
+                        .foregroundStyle(bluetooth.isAuthenticated ? Color.green : folderStore.hasSelectedFolder ? Color.orange : Color.secondary)
                         .fixedSize()
                     }
 
