@@ -340,12 +340,16 @@ extension KeyLoader {
 
         for file in files {
             let ext = file.pathExtension.lowercased()
-            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+            let values = try? file.resourceValues(forKeys: [.fileSizeKey])
+            let size = Int64(values?.fileSize ?? 0)
             let isKnownRegisterManifest =
                 file.lastPathComponent == "manifest.sqlite" &&
                 file.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList"
+            let header = (try? readPrefix(of: file, count: 16)) ?? Data()
+            let hasSQLiteHeader = header.starts(with: Data("SQLite format 3\\0".utf8))
+            let hasBinaryPlistHeader = header.starts(with: Data("bplist00".utf8))
 
-            if ext == "sqlite" || ext == "sqlite3" || ext == "db" || isKnownRegisterManifest {
+            if ext == "sqlite" || ext == "sqlite3" || ext == "db" || isKnownRegisterManifest || hasSQLiteHeader {
                 sqliteCount += 1
                 if !isKnownRegisterManifest {
                     discoveredKeys += scanSQLiteForKeys(at: file)
@@ -354,17 +358,11 @@ extension KeyLoader {
             }
 
             if ext == "json" { jsonCount += 1 }
-            else if ext == "plist" { plistCount += 1 }
+            else if ext == "plist" || hasBinaryPlistHeader { plistCount += 1 }
             else if ext == "xml" { xmlCount += 1 }
             else {
-                // A binary plist may have no useful extension. Inspect only its small header.
-                if let header = try? readPrefix(of: file, count: 8),
-                   header.starts(with: Data("bplist00".utf8)) {
-                    plistCount += 1
-                } else {
-                    otherCount += 1
-                    continue
-                }
+                otherCount += 1
+                continue
             }
 
             guard size <= maximumStructuredFileSize,
@@ -393,9 +391,22 @@ extension KeyLoader {
     }
 
     private static func readPrefix(of url: URL, count: Int) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        return try handle.read(upToCount: count) ?? Data()
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var coordinationError: NSError?
+        var readError: Error?
+        var result = Data()
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            do {
+                let handle = try FileHandle(forReadingFrom: coordinatedURL)
+                defer { try? handle.close() }
+                result = try handle.read(upToCount: count) ?? Data()
+            } catch {
+                readError = error
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        if let readError { throw readError }
+        return result
     }
 
     private static func coordinatedData(at url: URL) throws -> Data {
