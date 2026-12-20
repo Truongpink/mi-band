@@ -9,7 +9,7 @@ private enum MainTab: Hashable {
 struct ContentView: View {
     @StateObject private var navigation = NavigationViewModel()
     @StateObject private var bluetooth = BluetoothCentral()
-    @StateObject private var watchBluetooth = BluetoothCentral()
+    @StateObject private var watchBluetooth = BluetoothCentral(restoreIdentifier: "com.truongpink.MiBand.watch.central")
     @StateObject private var miFitnessFolder = MiFitnessFolderStore()
     @State private var selectedTab: MainTab = .watch
 
