@@ -50,6 +50,7 @@ struct DeviceScreen: View {
                 if folderStore.hasSelectedFolder {
                     Button(role: .destructive) {
                         folderStore.forgetFolder()
+                        bluetooth.forgetMiFitnessFolder()
                     } label: {
                         Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
@@ -328,7 +329,7 @@ struct WatchOverviewScreen: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 24))
 
                     Button { showConnectionSheet = true } label: {
-                        Label(folderStore.hasSelectedFolder ? "Quản lý thư mục Mi Fitness" : "Chọn thư mục Mi Fitness", systemImage: "folder")
+                        Label("Quản lý kết nối đồng hồ", systemImage: "dot.radiowaves.left.and.right")
                             .font(.headline)
                             .foregroundStyle(.blue)
                             .frame(maxWidth: .infinity, minHeight: 68)
