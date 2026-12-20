@@ -435,6 +435,16 @@ extension KeyLoader {
     }
 
     private static func scanSQLiteForKeys(at url: URL) -> [BandKey] {
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var coordinationError: NSError?
+        var result: [BandKey] = []
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            result = readSQLiteForKeys(at: coordinatedURL)
+        }
+        return coordinationError == nil ? result : []
+    }
+
+    private static func readSQLiteForKeys(at url: URL) -> [BandKey] {
         var database: OpaquePointer?
         guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
               let database else {
