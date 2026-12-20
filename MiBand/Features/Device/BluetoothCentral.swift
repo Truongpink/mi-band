@@ -57,12 +57,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private var pendingImportedKey: BandKey?
     private var activeDeviceName: String?
 
-    override init() {
+    init(restoreIdentifier: String = "com.truongpink.MiBand.central") {
         super.init()
         central = CBCentralManager(
             delegate: self,
             queue: .main,
-            options: [CBCentralManagerOptionRestoreIdentifierKey: "com.truongpink.MiBand.central"]
+            options: [CBCentralManagerOptionRestoreIdentifierKey: restoreIdentifier]
         )
         restoreMiFitnessFolderBookmark()
     }
