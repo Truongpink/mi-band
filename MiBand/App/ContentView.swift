@@ -78,7 +78,7 @@ private struct SettingsScreen: View {
                 }
                 Section("Trạng thái phát triển") {
                     Label("MapKit, tiến trình tuyến đường và tự tính lại: đã tích hợp mã, chờ thử", systemImage: "map")
-                    Label("Tab Đồng hồ: chọn và lưu quyền thư mục Mi Fitness, chờ kiểm thử", systemImage: "folder")
+                    Label("Tab Đồng hồ: BLE, Xiaomi V2 và khóa Mi Fitness đã nối mã, chờ kiểm thử", systemImage: "applewatch")
                     Label("Bluetooth trong luồng Dẫn đường: giữ nguyên, xử lý ở giai đoạn sau", systemImage: "dot.radiowaves.left.and.right")
                     Label("Gửi chỉ dẫn theo mốc rẽ: đã tích hợp mã, chờ thử", systemImage: "arrow.up.circle")
                     Label("Vị trí nền và cấu hình Bluetooth: còn phục vụ luồng Dẫn đường, cần kiểm thử iPhone", systemImage: "location")
