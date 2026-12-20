@@ -115,9 +115,9 @@ final class BluetoothCentral: NSObject, ObservableObject {
             connectionNote = "Bluetooth chưa sẵn sàng."
             return
         }
-        if isConnecting, activePeripheral?.identifier != candidate.id, let pending = activePeripheral {
+        if let previous = activePeripheral, previous.identifier != candidate.id {
             clearConnectionTimeout()
-            central.cancelPeripheralConnection(pending)
+            central.cancelPeripheralConnection(previous)
         }
         let alreadyLocal = activePeripheral?.identifier == candidate.id && candidate.peripheral.state == .connected
         let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
@@ -725,13 +725,12 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard activePeripheral?.identifier == peripheral.identifier else { return }
         clearConnectionTimeout()
-        if activePeripheral?.identifier == peripheral.identifier {
-            activePeripheral = nil
-            activePeripheralID = nil
-            activeDeviceName = nil
-            connectedName = nil
-        }
+        activePeripheral = nil
+        activePeripheralID = nil
+        activeDeviceName = nil
+        connectedName = nil
         isConnecting = false
         connectingDeviceID = nil
         isConnected = false
@@ -742,12 +741,12 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard activePeripheral?.identifier == peripheral.identifier else { return }
         clearConnectionTimeout()
-        if activePeripheral?.identifier == peripheral.identifier {
-            activePeripheral = nil
-            activeDeviceName = nil
-            connectedName = nil
-        }
+        activePeripheral = nil
+        activePeripheralID = nil
+        activeDeviceName = nil
+        connectedName = nil
         isConnecting = false
         connectingDeviceID = nil
         isConnected = false
