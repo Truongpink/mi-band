@@ -261,3 +261,224 @@ enum KeyLoader {
         return Int(text[range].dropFirst("value = ".count))
     }
 }
+
+
+/// Inventory of the selected Mi Fitness directory. Secrets are never included in this report.
+struct MiFitnessScanReport {
+    let keys: [BandKey]
+    let fileCount: Int
+    let sqliteCount: Int
+    let jsonCount: Int
+    let plistCount: Int
+    let xmlCount: Int
+    let otherCount: Int
+    let unreadableCount: Int
+
+    var summary: String {
+        "Đã quét \(fileCount) file: SQLite \(sqliteCount), JSON \(jsonCount), plist/bplist \(plistCount), XML \(xmlCount), định dạng khác \(otherCount), không đọc được \(unreadableCount). Tìm thấy \(keys.count) Auth Key hợp lệ."
+    }
+}
+
+/// Broad, read-only scan of the user-selected folder. Known Mi Fitness registerList manifests
+/// keep using the dedicated YYKVStorage parser; other structured files and SQLite databases
+/// are inspected for explicit encryptKey records. Unknown binary/encrypted formats are inventoried,
+/// not guessed or treated as keys.
+extension KeyLoader {
+    static func scan(from url: URL) throws -> MiFitnessScanReport {
+        guard url.startAccessingSecurityScopedResource() else {
+            throw Failure.accessDenied
+        }
+        defer { url.stopAccessingSecurityScopedResource() }
+
+        var files: [URL] = []
+        var unreadableCount = 0
+        var isDirectory: ObjCBool = false
+        FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+
+        if isDirectory.boolValue {
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            var coordinationError: NSError?
+            coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+                let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+                let enumerator = FileManager.default.enumerator(
+                    at: coordinatedURL,
+                    includingPropertiesForKeys: keys,
+                    options: [],
+                    errorHandler: { _, _ in
+                        unreadableCount += 1
+                        return true
+                    }
+                )
+                while let item = enumerator?.nextObject() as? URL {
+                    do {
+                        let values = try item.resourceValues(forKeys: Set(keys))
+                        if values.isRegularFile == true { files.append(item) }
+                    } catch {
+                        unreadableCount += 1
+                    }
+                }
+            }
+            if let coordinationError {
+                throw Failure.unreadable("Không thể duyệt thư mục: \(coordinationError.localizedDescription)")
+            }
+        } else {
+            files = [url]
+        }
+
+        var sqliteCount = 0
+        var jsonCount = 0
+        var plistCount = 0
+        var xmlCount = 0
+        var otherCount = 0
+        var discoveredKeys = try load(from: url)
+        let maximumStructuredFileSize: Int64 = 12 * 1024 * 1024
+
+        for file in files {
+            let ext = file.pathExtension.lowercased()
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+            let isKnownRegisterManifest =
+                file.lastPathComponent == "manifest.sqlite" &&
+                file.deletingLastPathComponent().lastPathComponent == "VirtualDevice_registerList"
+
+            if ext == "sqlite" || ext == "sqlite3" || ext == "db" || isKnownRegisterManifest {
+                sqliteCount += 1
+                if !isKnownRegisterManifest {
+                    discoveredKeys += scanSQLiteForKeys(at: file)
+                }
+                continue
+            }
+
+            if ext == "json" { jsonCount += 1 }
+            else if ext == "plist" { plistCount += 1 }
+            else if ext == "xml" { xmlCount += 1 }
+            else {
+                // A binary plist may have no useful extension. Inspect only its small header.
+                if let header = try? readPrefix(of: file, count: 8),
+                   header.starts(with: Data("bplist00".utf8)) {
+                    plistCount += 1
+                } else {
+                    otherCount += 1
+                    continue
+                }
+            }
+
+            guard size <= maximumStructuredFileSize,
+                  let data = try? coordinatedData(at: file) else {
+                unreadableCount += 1
+                continue
+            }
+            discoveredKeys += parseRegisterList(data)
+        }
+
+        var uniqueKeys: [BandKey] = []
+        for key in discoveredKeys where !uniqueKeys.contains(key) {
+            uniqueKeys.append(key)
+        }
+
+        return MiFitnessScanReport(
+            keys: uniqueKeys,
+            fileCount: files.count,
+            sqliteCount: sqliteCount,
+            jsonCount: jsonCount,
+            plistCount: plistCount,
+            xmlCount: xmlCount,
+            otherCount: otherCount,
+            unreadableCount: unreadableCount
+        )
+    }
+
+    private static func readPrefix(of url: URL, count: Int) throws -> Data {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        return try handle.read(upToCount: count) ?? Data()
+    }
+
+    private static func coordinatedData(at url: URL) throws -> Data {
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var coordinationError: NSError?
+        var readError: Error?
+        var result = Data()
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            do {
+                result = try Data(contentsOf: coordinatedURL, options: [.mappedIfSafe])
+            } catch {
+                readError = error
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        if let readError { throw readError }
+        return result
+    }
+
+    private static func scanSQLiteForKeys(at url: URL) -> [BandKey] {
+        var database: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let database else {
+            if let database { sqlite3_close(database) }
+            return []
+        }
+        defer { sqlite3_close(database) }
+
+        var tableStatement: OpaquePointer?
+        guard sqlite3_prepare_v2(
+            database,
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+            -1,
+            &tableStatement,
+            nil
+        ) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(tableStatement) }
+
+        var tables: [String] = []
+        while sqlite3_step(tableStatement) == SQLITE_ROW {
+            if let raw = sqlite3_column_text(tableStatement, 0) {
+                tables.append(String(cString: raw))
+            }
+        }
+
+        var found: [BandKey] = []
+        for table in tables {
+            let escapedTable = table.replacingOccurrences(of: "\"", with: "\"\"")
+            let sql = "SELECT * FROM \"\(escapedTable)\" LIMIT 1000"
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+                  let statement else { continue }
+            defer { sqlite3_finalize(statement) }
+
+            let columnCount = Int(sqlite3_column_count(statement))
+            let columnNames = (0..<columnCount).map { index in
+                String(cString: sqlite3_column_name(statement, Int32(index)))
+            }
+
+            while sqlite3_step(statement) == SQLITE_ROW {
+                var fields: [String: String] = [:]
+                for index in 0..<columnCount {
+                    let type = sqlite3_column_type(statement, Int32(index))
+                    let value: String?
+                    if type == SQLITE_TEXT, let raw = sqlite3_column_text(statement, Int32(index)) {
+                        value = String(cString: raw)
+                    } else if type == SQLITE_BLOB,
+                              let bytes = sqlite3_column_blob(statement, Int32(index)) {
+                        let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, Int32(index))))
+                        found += parseRegisterList(data)
+                        value = data.map { String(format: "%02x", $0) }.joined()
+                    } else {
+                        value = nil
+                    }
+                    if let value { fields[columnNames[index]] = value }
+                }
+
+                guard let keyField = fields.first(where: {
+                    $0.key.lowercased().filter { $0.isLetter || $0.isNumber } == "encryptkey"
+                })?.value else { continue }
+                let hex = keyField.lowercased().hasPrefix("0x") ? String(keyField.dropFirst(2)) : keyField.lowercased()
+                guard hex.count == 32, hex.allSatisfy(\.isHexDigit) else { continue }
+                let name = fields.first(where: { $0.key.lowercased().contains("name") })?.value ?? "(không rõ tên)"
+                let mac = fields.first(where: { $0.key.lowercased().contains("mac") })?.value
+                let key = BandKey(name: name, mac: mac, hex: hex)
+                if !found.contains(key) { found.append(key) }
+            }
+        }
+        return found
+    }
+}
