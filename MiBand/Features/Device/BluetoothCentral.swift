@@ -206,7 +206,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     func importMiFitnessFolder(from url: URL, saveBookmark: Bool = true) {
         importedKeys = []
         pendingImportedKey = nil
-        keyImportStatus = "Đã nhận URL thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
+        keyImportStatus = "Đã chọn thư mục ‘\(url.lastPathComponent)’. Đang duyệt toàn bộ thư mục và các thư mục con…"
 
         var bookmarkNote = " Đang dùng quyền thư mục đã lưu."
         if saveBookmark {
@@ -218,24 +218,39 @@ final class BluetoothCentral: NSObject, ObservableObject {
             }
         }
 
-        keyImportStatus = "Đã nhận thư mục ‘\(url.lastPathComponent)’. Đang đọc dữ liệu.\(bookmarkNote)"
-        do {
-            importedKeys = try KeyLoader.load(from: url)
-            if importedKeys.count == 1 {
-                pendingImportedKey = importedKeys[0]
-                keyImportStatus = "Đã đọc dữ liệu Mi Fitness. MiBand đang tự ghép khóa và xác thực…\(bookmarkNote)"
-                applyBestImportedKeyIfPossible()
-            } else if importedKeys.count > 1 {
-                pendingImportedKey = nil
-                keyImportStatus = "Đã đọc dữ liệu Mi Fitness. MiBand đang tự ghép khóa với thiết bị…\(bookmarkNote)"
-                applyBestImportedKeyIfPossible()
-            } else {
-                pendingImportedKey = nil
-                keyImportStatus = "Đã đọc thư mục nhưng không tìm thấy khóa hợp lệ.\(bookmarkNote)"
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                () -> Result<MiFitnessScanReport, Error> in
+                do {
+                    return .success(try KeyLoader.scan(from: url))
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+
+            guard let self else { return }
+            switch result {
+            case .success(let report):
+                self.importedKeys = report.keys
+                let scanSummary = report.summary + bookmarkNote
+                if report.keys.count == 1 {
+                    self.pendingImportedKey = report.keys[0]
+                    self.keyImportStatus = scanSummary + " Đã tìm thấy một khóa; sẽ ghép với đồng hồ khi xác định được thiết bị."
+                    self.applyBestImportedKeyIfPossible()
+                } else if report.keys.count > 1 {
+                    self.pendingImportedKey = nil
+                    self.keyImportStatus = scanSummary + " Đang chờ xác định đúng thiết bị để ghép khóa."
+                    self.applyBestImportedKeyIfPossible()
+                } else {
+                    self.pendingImportedKey = nil
+                    self.keyImportStatus = scanSummary + " Không tìm thấy Auth Key có định dạng được hỗ trợ. File mã hóa/định dạng riêng chưa giải mã được sẽ không bị nhận nhầm là khóa."
+                }
+                self.logEvent("mi_fitness_folder_scanned", "files=\(report.fileCount); sqlite=\(report.sqliteCount); json=\(report.jsonCount); plist=\(report.plistCount); xml=\(report.xmlCount); other=\(report.otherCount); unreadable=\(report.unreadableCount); keys=\(report.keys.count)")
+            case .failure(let error):
+                self.importedKeys = []
+                self.keyImportStatus = "Không quét được thư mục ‘\(url.lastPathComponent)’: \(error.localizedDescription).\(bookmarkNote)"
+                self.logEvent("mi_fitness_folder_scan_failed", error.localizedDescription)
             }
-        } catch {
-            importedKeys = []
-            keyImportStatus = "Đã nhận URL ‘\(url.lastPathComponent)’ nhưng đọc dữ liệu thất bại: \(error.localizedDescription).\(bookmarkNote)"
         }
     }
 
@@ -740,6 +755,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         connectedName = peripheral.name ?? "Thiết bị Bluetooth"
         connectionNote = "Đã kết nối BLE với Mi Band 9. Đã lưu nhận diện đồng hồ trên iPhone."
         channelNote = "Chưa kiểm tra FE95. Đang ưu tiên xác nhận và duy trì BLE."
+        applyBestImportedKeyIfPossible()
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
