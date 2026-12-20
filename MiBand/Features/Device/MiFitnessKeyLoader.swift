@@ -339,6 +339,9 @@ extension KeyLoader {
             // A valid export may store credentials in another supported structured file or database.
         } catch Failure.noKeys {
             // Continue scanning the remaining files even when the known manifest has no key entries.
+        } catch Failure.unreadable {
+            // One damaged or unsupported manifest must not prevent inspection of other files.
+            unreadableCount += 1
         }
         let maximumStructuredFileSize: Int64 = 12 * 1024 * 1024
 
@@ -355,7 +358,7 @@ extension KeyLoader {
 
             if ext == "sqlite" || ext == "sqlite3" || ext == "db" || isKnownRegisterManifest || hasSQLiteHeader {
                 sqliteCount += 1
-                if !isKnownRegisterManifest {
+                if !isKnownRegisterManifest || discoveredKeys.isEmpty {
                     discoveredKeys += scanSQLiteForKeys(at: file)
                 }
                 continue
