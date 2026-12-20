@@ -8,7 +8,7 @@ struct DeviceScreen: View {
     @State private var showFolderPicker = false
     @State private var showLogAlert = false
     @State private var logAlertMessage = ""
-    @State private var pickerDiagnostic = "Chưa mở trình chọn thư mục."
+    @State private var pickerDiagnostic = "Chưa mở trình chọn file Auth Key."
 
     private func statusLine(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -26,10 +26,10 @@ struct DeviceScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                Image(systemName: folderStore.hasSelectedFolder ? "folder.badge.gearshape" : "folder")
+                Image(systemName: folderStore.hasSelectedFolder ? "doc.badge.gearshape" : "doc")
                     .font(.system(size: 52, weight: .light))
                     .foregroundStyle(.blue)
-                Text(folderStore.hasSelectedFolder ? "Thư mục Mi Fitness" : "Chọn thư mục Mi Fitness")
+                Text(folderStore.hasSelectedFolder ? "Dữ liệu Mi Fitness" : "Chọn manifest.sqlite")
                     .font(.title2.weight(.bold))
                 Text(folderStore.folderStatus)
                     .font(.body)
@@ -48,10 +48,10 @@ struct DeviceScreen: View {
                         .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
                 }
                 Button {
-                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn thư mục."
+                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn manifest.sqlite."
                     showFolderPicker = true
                 } label: {
-                    Label(folderStore.hasSelectedFolder ? "Chọn lại toàn bộ thư mục" : "Chọn toàn bộ thư mục Mi Fitness", systemImage: "folder")
+                    Label(folderStore.hasSelectedFolder ? "Chọn lại manifest.sqlite" : "Chọn file manifest.sqlite", systemImage: "doc")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                 }
@@ -60,7 +60,7 @@ struct DeviceScreen: View {
                     Button {
                         bluetooth.rescanSavedMiFitnessFolder()
                     } label: {
-                        Label("Quét lại toàn bộ thư mục", systemImage: "arrow.clockwise")
+                        Label("Đọc lại manifest.sqlite", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.bordered)
 
@@ -71,7 +71,7 @@ struct DeviceScreen: View {
                         Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
                 }
-                Text("MiBand tự duyệt toàn bộ thư mục và các thư mục con để tìm dữ liệu thiết bị, Auth Key và cơ sở dữ liệu được hỗ trợ. Không cần chọn từng file. Dữ liệu Bluetooth và xác thực Xiaomi được báo riêng.")
+                Text("Trong Files, mở Mi Fitness → MHWCahe → mã tài khoản Xiaomi → VirtualDevice_registerList → chọn manifest.sqlite. MiBand sẽ tự đọc các Auth Key có trong cơ sở dữ liệu. Nếu bản ghi tham chiếu file phụ trợ trong data/ mà iOS không cấp quyền, ứng dụng sẽ báo để chuyển sang cách nhập khác. Dữ liệu Bluetooth và xác thực Xiaomi được báo riêng.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -206,20 +206,25 @@ struct DeviceScreen: View {
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
             .background {
-                MiFitnessFolderPickerPresenter(
+                MiFitnessManifestPickerPresenter(
                     isPresented: $showFolderPicker,
                     onPick: { url in
-                        pickerDiagnostic = "UIKit đã bàn giao thư mục: \(url.lastPathComponent). Đang kiểm tra quyền truy cập…"
+                        guard url.lastPathComponent == "manifest.sqlite" else {
+                            pickerDiagnostic = "Đã chọn \(url.lastPathComponent), không phải manifest.sqlite."
+                            bluetooth.reportKeyImportError("Hãy chọn đúng file manifest.sqlite trong VirtualDevice_registerList.")
+                            return
+                        }
+                        pickerDiagnostic = "UIKit đã bàn giao manifest.sqlite. Đang kiểm tra quyền truy cập…"
                         folderStore.selectFolder(url)
-                        pickerDiagnostic = "Đã nhận URL: \(url.lastPathComponent). Trạng thái quyền/thư mục: \(folderStore.folderStatus)"
+                        pickerDiagnostic = "Đã nhận manifest.sqlite. Trạng thái quyền/file: \(folderStore.folderStatus)"
                         if folderStore.hasSelectedFolder {
                             bluetooth.importMiFitnessFolder(from: url)
                         } else {
-                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục Mi Fitness.")
+                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập file manifest.sqlite.")
                         }
                     },
                     onCancel: {
-                        pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
+                        pickerDiagnostic = "Đã hủy chọn manifest.sqlite."
                     },
                     onEvent: { message in
                         pickerDiagnostic = message
@@ -236,11 +241,11 @@ struct DeviceScreen: View {
     }
 }
 
-// MARK: - Native iOS folder picker presenter
+// MARK: - Native iOS SQLite manifest picker presenter
 
-/// Presents the system folder picker from a real UIKit view controller.
+/// Presents the system SQLite file picker from a real UIKit view controller.
 /// This avoids embedding UIDocumentPickerViewController as the root of a SwiftUI sheet.
-private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
+private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
     let onCancel: () -> Void
@@ -315,8 +320,9 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                     return
                 }
 
+                let sqliteType = UTType(filenameExtension: "sqlite") ?? .database
                 let documentPicker = UIDocumentPickerViewController(
-                    forOpeningContentTypes: [.folder],
+                    forOpeningContentTypes: [sqliteType],
                     asCopy: false
                 )
                 documentPicker.allowsMultipleSelection = false
@@ -328,7 +334,7 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
                 Self.activeCoordinator = self
                 self.parent.onEvent("Picker created; Coordinator được giữ sống; delegate đã gắn.")
                 anchor.present(documentPicker, animated: true) {
-                    self.parent.onEvent("Files đã được trình bày. Hãy chọn thư mục gốc rồi nhấn Mở.")
+                    self.parent.onEvent("Files đã được trình bày. Hãy chọn manifest.sqlite rồi nhấn Mở.")
                 }
             }
         }
