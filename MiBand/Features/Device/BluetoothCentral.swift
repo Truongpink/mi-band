@@ -658,7 +658,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             isAuthenticated = true
             isAuthenticating = false
             logEvent("xiaomi_v2_authenticated", "authentication accepted; secret omitted")
-            authStatus = "Xác thực Xiaomi thành công." Đang đọc pin và thông tin thiết bị…"
+            authStatus = "Xác thực Xiaomi thành công. Đang đọc pin và thông tin thiết bị…"
             isNavigationConnectionRequested = false
             sendCommand(MiAuth.batteryCommand(), encrypted: true)
             sendCommand(MiAuth.systemGet(2), encrypted: true)
