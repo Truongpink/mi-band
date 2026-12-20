@@ -55,7 +55,7 @@ struct DeviceScreen: View {
                         Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
                 }
-                Text("Việc chọn thư mục chỉ cấp quyền đọc dữ liệu Mi Fitness. Ứng dụng chưa xác minh kết nối trực tiếp với đồng hồ.")
+                Text("Thư mục Mi Fitness cung cấp dữ liệu xác thực. Trạng thái kết nối Bluetooth và Xiaomi được kiểm tra riêng bên dưới.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -100,7 +100,7 @@ struct DeviceScreen: View {
                                             ProgressView()
                                                 .frame(minWidth: 72)
                                         } else {
-                                            Text(bluetooth.isConnected ? "Đã kết nối" : "Kết nối")
+                                            Text(bluetooth.isAuthenticated ? "Đã xác thực" : bluetooth.isConnected ? "BLE đã mở" : "Kết nối")
                                                 .frame(minWidth: 72)
                                         }
                                     }
