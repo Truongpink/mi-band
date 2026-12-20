@@ -267,24 +267,36 @@ private struct MiFitnessFolderPickerPresenter: UIViewControllerRepresentable {
         var parent: MiFitnessFolderPickerPresenter
         private weak var presenter: UIViewController?
         private var picker: UIDocumentPickerViewController?
+        private var isPresentationPending = false
 
         init(parent: MiFitnessFolderPickerPresenter) {
             self.parent = parent
         }
 
         func presentPicker(from presenter: UIViewController) {
-            guard picker == nil, presenter.view.window != nil else { return }
+            guard picker == nil, !isPresentationPending else { return }
             self.presenter = presenter
+            isPresentationPending = true
 
-            let documentPicker = UIDocumentPickerViewController(
-                forOpeningContentTypes: [.folder],
-                asCopy: false
-            )
-            documentPicker.allowsMultipleSelection = false
-            documentPicker.delegate = self
-            picker = documentPicker
+            // SwiftUI may update the representable before its view joins a window.
+            // Defer presentation until the UIKit host is attached to the hierarchy.
+            DispatchQueue.main.async { [weak self, weak presenter] in
+                guard let self else { return }
+                self.isPresentationPending = false
+                guard let presenter,
+                      presenter.view.window != nil,
+                      self.parent.isPresented,
+                      self.picker == nil else { return }
 
-            presenter.present(documentPicker, animated: true)
+                let documentPicker = UIDocumentPickerViewController(
+                    forOpeningContentTypes: [.folder],
+                    asCopy: false
+                )
+                documentPicker.allowsMultipleSelection = false
+                documentPicker.delegate = self
+                self.picker = documentPicker
+                presenter.present(documentPicker, animated: true)
+            }
         }
 
         func dismissPicker() {
