@@ -269,9 +269,9 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
     }
 
     static func dismantleUIViewController(_ presenter: UIViewController, coordinator: Coordinator) {
-        // Do not dismiss an active system picker just because SwiftUI rebuilds
-        // or detaches this zero-sized representable while Files is on screen.
-        coordinator.parent.onEvent("SwiftUI tháo presenter; giữ phiên chọn thư mục đang hoạt động.")
+        // SwiftUI calls dismantle while tearing down its view graph. Do not
+        // invoke callbacks that mutate SwiftUI state from this lifecycle hook.
+        // The active document picker remains retained by Coordinator.
     }
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
@@ -284,10 +284,6 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
         private weak var presenter: UIViewController?
         private var picker: UIDocumentPickerViewController?
         private var isPresentationPending = false
-
-        deinit {
-            parent.onEvent("Coordinator đã giải phóng.")
-        }
 
         init(parent: MiFitnessManifestPickerPresenter) {
             self.parent = parent
