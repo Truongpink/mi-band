@@ -280,7 +280,7 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
         // picker reports selection or cancellation.
         private static var activeCoordinator: Coordinator?
 
-        var parent: MiFitnessFolderPickerPresenter
+        var parent: MiFitnessManifestPickerPresenter
         private weak var presenter: UIViewController?
         private var picker: UIDocumentPickerViewController?
         private var isPresentationPending = false
@@ -289,7 +289,7 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
             parent.onEvent("Coordinator đã giải phóng.")
         }
 
-        init(parent: MiFitnessFolderPickerPresenter) {
+        init(parent: MiFitnessManifestPickerPresenter) {
             self.parent = parent
         }
 
