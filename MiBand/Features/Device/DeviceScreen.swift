@@ -6,6 +6,8 @@ struct DeviceScreen: View {
     @ObservedObject var folderStore: MiFitnessFolderStore
     @ObservedObject var bluetooth: BluetoothCentral
     @State private var showFolderPicker = false
+    @State private var showLogAlert = false
+    @State private var logAlertMessage = ""
 
     private func statusLine(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -125,6 +127,21 @@ struct DeviceScreen: View {
                         statusLine("Mi Fitness", bluetooth.keyImportStatus)
 
                         DisclosureGroup("Nhật ký kết nối BLE (\(bluetooth.diagnosticEvents.count))") {
+                            Button {
+                                guard !bluetooth.diagnosticEvents.isEmpty else {
+                                    logAlertMessage = "Chưa có nhật ký để sao chép."
+                                    showLogAlert = true
+                                    return
+                                }
+                                UIPasteboard.general.string = bluetooth.diagnosticEvents.joined(separator: "\n")
+                                logAlertMessage = "Đã sao chép toàn bộ nhật ký (\(bluetooth.diagnosticEvents.count) sự kiện)."
+                                showLogAlert = true
+                            } label: {
+                                Label("Sao chép toàn bộ nhật ký", systemImage: "doc.on.doc")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.bordered)
+
                             if bluetooth.diagnosticEvents.isEmpty {
                                 Text("Chưa có sự kiện. Hãy quét và thử kết nối Mi Band 9.")
                                     .font(.caption)
@@ -183,6 +200,11 @@ struct DeviceScreen: View {
                     }
                 )
                 .frame(width: 0, height: 0)
+            }
+            .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
+                Button("Đóng", role: .cancel) {}
+            } message: {
+                Text(logAlertMessage)
             }
         }
     }
