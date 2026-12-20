@@ -40,6 +40,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     private var central: CBCentralManager!
     private var activePeripheral: CBPeripheral?
+    private var connectionTimeoutTask: Task<Void, Never>?
     private var rxCharacteristic: CBCharacteristic?
     private var txCharacteristic: CBCharacteristic?
     private var txWriteType: CBCharacteristicWriteType = .withoutResponse
@@ -101,6 +102,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     func disconnect() {
         stopScan()
+        clearConnectionTimeout()
         guard let peripheral = activePeripheral else { return }
         connectionNote = "Đang ngắt kết nối phiên BLE của tab Đồng hồ…"
         central.cancelPeripheralConnection(peripheral)
@@ -128,14 +130,42 @@ final class BluetoothCentral: NSObject, ObservableObject {
         if authKey == nil { applyBestImportedKeyIfPossible() }
         channelNote = "Đang kiểm tra dịch vụ và đặc tính BLE…"
         connectionNote = "Đang mở kết nối với \(candidate.name)…"
-        isConnecting = !alreadyLocal && peripheral.state != .connected
-        isConnected = alreadyLocal || peripheral.state == .connected
+        // A peripheral returned by retrieveConnectedPeripherals may be connected
+        // to iOS through another app. Apple still requires this app to call connect()
+        // to establish its own local CoreBluetooth connection.
+        isConnecting = !alreadyLocal
+        isConnected = alreadyLocal
 
         if alreadyLocal {
             peripheral.discoverServices([Self.xiaomiService])
         } else {
+            connectionNote = "Đang yêu cầu iOS mở kết nối BLE riêng…"
             central.connect(peripheral, options: nil)
+            startConnectionTimeout(for: peripheral)
         }
+    }
+
+    private func startConnectionTimeout(for peripheral: CBPeripheral) {
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = Task { [weak self, weak peripheral] in
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            guard !Task.isCancelled,
+                  let self,
+                  let peripheral,
+                  self.activePeripheral?.identifier == peripheral.identifier,
+                  self.isConnecting else { return }
+            self.central.cancelPeripheralConnection(peripheral)
+            self.isConnecting = false
+            self.isConnected = false
+            self.connectionNote = "iOS chưa hoàn tất kết nối BLE sau 20 giây. Hãy thử kết nối lại."
+            self.channelNote = "Chưa mở được GATT vì kết nối BLE chưa hoàn tất."
+            self.connectionTimeoutTask = nil
+        }
+    }
+
+    private func clearConnectionTimeout() {
+        connectionTimeoutTask?.cancel()
+        connectionTimeoutTask = nil
     }
 
     /// Cancel this app's local CoreBluetooth connection after navigation ends.
@@ -669,6 +699,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        clearConnectionTimeout()
         activePeripheral = peripheral
         activeDeviceName = peripheral.name ?? activeDeviceName
         isConnecting = false
@@ -682,6 +713,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        clearConnectionTimeout()
         if activePeripheral?.identifier == peripheral.identifier {
             activePeripheral = nil
             activeDeviceName = nil
@@ -696,6 +728,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        clearConnectionTimeout()
         if activePeripheral?.identifier == peripheral.identifier {
             activePeripheral = nil
             activeDeviceName = nil
