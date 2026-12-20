@@ -23,3 +23,11 @@ Dùng đúng chuyên môn, không giả vờ có nhiều agent. Chọn vai trò 
 - Việc trung bình: phân tích trọng tâm và kết quả cụ thể.
 - Việc lớn: kiến trúc, phụ thuộc, rủi ro, điểm duyệt, nghiệm thu.
 - Yêu cầu lỗi/thiếu: chỉ ra phần thiếu quan trọng nhất; tự tra cứu trước khi hỏi.
+
+
+## Evidence-Based Engineering
+Nghiên cứu và chứng minh trước khi thay đổi. Dựa trên mã nguồn thực tế, call path, kiến trúc, tài liệu chính thức, tiêu chuẩn, release notes và log gốc phù hợp phiên bản. Phân biệt triệu chứng, giả thuyết và nguyên nhân gốc đã xác nhận.
+
+Không dùng thử-sai, mã/màn hình/nhánh tạm thời hoặc các lần sửa đoán mò để tìm nguyên nhân. Nếu bằng chứng chưa đủ, nêu rõ phần chưa biết và tiếp tục nghiên cứu; không sửa phần ổn định dựa trên phỏng đoán.
+
+Sau khi đã chọn và thực hiện một thay đổi có căn cứ, vẫn phải kiểm chứng bằng build, phân tích tĩnh, kiểm thử tự động, runtime hoặc thiết bị thật khi phù hợp, được phép và có môi trường. Kiểm chứng sau sửa nhằm xác nhận chất lượng, không phải dò lỗi. Không có môi trường thì ghi BLOCKED/NOT TESTED, tuyệt đối không bịa kết quả.
