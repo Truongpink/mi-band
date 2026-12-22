@@ -205,27 +205,29 @@ struct DeviceScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
-            .background {
-                MiFitnessManifestPickerPresenter(
-                    isPresented: $showFolderPicker,
-                    onPick: { url in
-                        pickerDiagnostic = "UIKit đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
-                        folderStore.selectFolder(url)
-                        pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
-                        if folderStore.hasSelectedFolder {
-                            bluetooth.importMiFitnessFolder(from: url)
-                        } else {
-                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục \(url.lastPathComponent).")
-                        }
-                    },
-                    onCancel: {
+            .fileImporter(
+                isPresented: $showFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else {
                         pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
-                    },
-                    onEvent: { message in
-                        pickerDiagnostic = message
+                        return
                     }
-                )
-                .frame(width: 0, height: 0)
+                    pickerDiagnostic = "iOS đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
+                    folderStore.selectFolder(url)
+                    pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
+                    if folderStore.hasSelectedFolder {
+                        bluetooth.importMiFitnessFolder(from: url)
+                    } else {
+                        bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục \(url.lastPathComponent).")
+                    }
+                case .failure(let error):
+                    pickerDiagnostic = "Lỗi chọn thư mục: \(error.localizedDescription)"
+                    bluetooth.reportKeyImportError("Không mở được thư mục Mi Fitness: \(error.localizedDescription)")
+                }
             }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
                 Button("Đóng", role: .cancel) {}
