@@ -205,35 +205,76 @@ struct DeviceScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Kết nối đồng hồ")
             .navigationBarTitleDisplayMode(.inline)
-            .fileImporter(
-                isPresented: $showFolderPicker,
-                allowedContentTypes: [.folder],
-                allowsMultipleSelection: false
-            ) { result in
-                switch result {
-                case .success(let urls):
-                    guard let url = urls.first else {
+            .sheet(isPresented: $showFolderPicker) {
+                MiFitnessFolderPicker(
+                    onPick: { url in
+                        showFolderPicker = false
+                        pickerDiagnostic = "iOS đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
+                        folderStore.selectFolder(url)
+                        pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
+                        if folderStore.hasSelectedFolder {
+                            bluetooth.importMiFitnessFolder(from: url)
+                        } else {
+                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục \(url.lastPathComponent).")
+                        }
+                    },
+                    onCancel: {
+                        showFolderPicker = false
                         pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
-                        return
                     }
-                    pickerDiagnostic = "iOS đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
-                    folderStore.selectFolder(url)
-                    pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
-                    if folderStore.hasSelectedFolder {
-                        bluetooth.importMiFitnessFolder(from: url)
-                    } else {
-                        bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục \(url.lastPathComponent).")
-                    }
-                case .failure(let error):
-                    pickerDiagnostic = "Lỗi chọn thư mục: \(error.localizedDescription)"
-                    bluetooth.reportKeyImportError("Không mở được thư mục Mi Fitness: \(error.localizedDescription)")
-                }
+                )
+                .ignoresSafeArea()
             }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
                 Button("Đóng", role: .cancel) {}
             } message: {
                 Text(logAlertMessage)
             }
+        }
+    }
+}
+
+// MARK: - Native iOS folder picker
+
+private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {
+        context.coordinator.onPick = onPick
+        context.coordinator.onCancel = onCancel
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var onPick: (URL) -> Void
+        var onCancel: () -> Void
+
+        init(onPick: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
+            self.onPick = onPick
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first {
+                onPick(url)
+            } else {
+                onCancel()
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
         }
     }
 }
