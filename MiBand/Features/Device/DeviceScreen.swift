@@ -6,6 +6,7 @@ struct DeviceScreen: View {
     @ObservedObject var folderStore: MiFitnessFolderStore
     @ObservedObject var bluetooth: BluetoothCentral
     @State private var showFolderPicker = false
+    @State private var showFilePicker = false
     @State private var showLogAlert = false
     @State private var logAlertMessage = ""
     @State private var pickerDiagnostic = "Chưa mở trình chọn file Auth Key."
@@ -48,14 +49,24 @@ struct DeviceScreen: View {
                         .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
                 }
                 Button {
-                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn manifest.sqlite."
+                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn thư mục Mi Fitness."
                     showFolderPicker = true
                 } label: {
-                    Label(folderStore.hasSelectedFolder ? "Chọn lại manifest.sqlite" : "Chọn file manifest.sqlite", systemImage: "doc")
+                    Label(folderStore.hasSelectedFolder ? "Chọn lại thư mục Mi Fitness" : "Cách 1: Chọn thư mục Mi Fitness", systemImage: "folder")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                 }
                 .buttonStyle(.borderedProminent)
+
+                Button {
+                    pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn file manifest.sqlite."
+                    showFilePicker = true
+                } label: {
+                    Label("Cách 2: Chọn file manifest.sqlite", systemImage: "doc")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                }
+                .buttonStyle(.bordered)
                 if folderStore.hasSelectedFolder {
                     Button {
                         bluetooth.rescanSavedMiFitnessFolder()
@@ -225,6 +236,27 @@ struct DeviceScreen: View {
                 )
                 .ignoresSafeArea()
             }
+            .sheet(isPresented: $showFilePicker) {
+                MiFitnessFolderPicker(
+                    contentTypes: [.data],
+                    onPick: { url in
+                        showFilePicker = false
+                        pickerDiagnostic = "iOS đã bàn giao file ‘\(url.lastPathComponent)’. Đang kiểm tra…"
+                        folderStore.selectFolder(url)
+                        pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
+                        if folderStore.hasSelectedFolder {
+                            bluetooth.importMiFitnessFolder(from: url)
+                        } else {
+                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập file \(url.lastPathComponent).")
+                        }
+                    },
+                    onCancel: {
+                        showFilePicker = false
+                        pickerDiagnostic = "Đã hủy chọn file manifest.sqlite."
+                    }
+                )
+                .ignoresSafeArea()
+            }
             .alert("Nhật ký kết nối BLE", isPresented: $showLogAlert) {
                 Button("Đóng", role: .cancel) {}
             } message: {
@@ -237,6 +269,7 @@ struct DeviceScreen: View {
 // MARK: - Native iOS folder picker
 
 private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
+    var contentTypes: [UTType] = [.folder]
     let onPick: (URL) -> Void
     let onCancel: () -> Void
 
@@ -245,7 +278,7 @@ private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: false)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker
