@@ -408,13 +408,17 @@ struct WatchOverviewScreen: View {
                             showConnectionSheet = true
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: "applewatch").font(.headline)
+                                Text("B")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .background(Color.orange, in: Circle())
                                 Text("Bands").font(.headline)
                                 Image(systemName: "chevron.down").font(.caption.weight(.bold))
                             }
                             .foregroundStyle(.blue)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
                             .background(.white, in: Capsule())
                         }
                         .buttonStyle(.plain)
@@ -423,17 +427,24 @@ struct WatchOverviewScreen: View {
                     }
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(bluetooth.isAuthenticated ? "Đã xác thực Mi Band" : bluetooth.isConnected ? "BLE đã kết nối · Chưa xác thực" : folderStore.hasSelectedFolder ? "Đã chọn thư mục · Chưa kết nối" : "Chưa kết nối đồng hồ")
+                        Text(bluetooth.connectedName ?? (bluetooth.isAuthenticated ? "Xiaomi Smart Band 9" : "Chưa kết nối đồng hồ"))
                             .font(.system(size: 20, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Spacer(minLength: 8)
-                        Label(
-                            bluetooth.isAuthenticated ? "Đã xác thực" : folderStore.hasSelectedFolder ? "Đã chọn thư mục" : "Chưa chọn thư mục",
-                            systemImage: bluetooth.isAuthenticated ? "checkmark.seal.fill" : folderStore.hasSelectedFolder ? "folder.badge.checkmark" : "ellipsis.circle"
-                        )
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(bluetooth.isAuthenticated ? Color.green : folderStore.hasSelectedFolder ? Color.orange : Color.secondary)
+                        Button {
+                            showConnectionSheet = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(bluetooth.isAuthenticated ? "Đã kết nối" : bluetooth.isConnected ? "BLE đã mở" : "Chưa kết nối")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(bluetooth.isAuthenticated ? Color.secondary : Color.secondary)
+                                Image(systemName: "ellipsis.circle")
+                                    .font(.body)
+                                    .foregroundStyle(.blue)
+                            }
+                        }
+                        .buttonStyle(.plain)
                         .fixedSize()
                     }
 
@@ -441,13 +452,13 @@ struct WatchOverviewScreen: View {
                         BandOverviewPreview()
                             .frame(width: 112, height: 248)
                         LazyVGrid(columns: columns, spacing: 12) {
-                            OverviewMetricCard(title: "Pin", value: bluetooth.batteryLevel.map { "\($0)%" } ?? "Chưa có dữ liệu", symbol: "battery.100", tint: .green)
+                            OverviewMetricCard(title: "Pin", value: bluetooth.batteryLevel.map { "\($0)%" } ?? "—", symbol: "battery.100", tint: .green)
                             Button { showCustomizationSheet = true } label: {
-                                OverviewMetricCard(title: "Tùy chỉnh", value: "Mở cài đặt", symbol: "paintbrush.pointed.fill", tint: .orange)
+                                OverviewMetricCard(title: "Tùy chỉnh\ngiao diện", value: "", symbol: "paintbrush.pointed.fill", tint: .orange, showsChevron: true)
                             }
                             .buttonStyle(.plain)
-                            OverviewMetricCard(title: "Ứng dụng", value: "Chưa đọc danh sách", symbol: "square.grid.2x2.fill", tint: .blue)
-                            OverviewMetricCard(title: "Bộ nhớ", value: "Chưa có dữ liệu", symbol: "externaldrive.fill", tint: .purple)
+                            OverviewMetricCard(title: "Ứng dụng", value: "—", symbol: "square.grid.2x2.fill", tint: .blue, showsChevron: true)
+                            OverviewMetricCard(title: "Bộ nhớ", value: "—", symbol: "externaldrive.fill", tint: .purple)
                         }
                     }
 
@@ -459,26 +470,50 @@ struct WatchOverviewScreen: View {
                             .background(.gray, in: Circle())
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Phần mềm").font(.subheadline).foregroundStyle(.secondary)
-                            Text(bluetooth.firmwareVersion ?? "Chưa đọc phiên bản từ đồng hồ")
+                            Text(bluetooth.firmwareVersion ?? "Chưa đọc phiên bản")
                                 .font(.headline)
                                 .lineLimit(2)
                         }
                         Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24))
 
                     Button { showConnectionSheet = true } label: {
-                        Label("Quản lý kết nối đồng hồ", systemImage: "dot.radiowaves.left.and.right")
-                            .font(.headline)
-                            .foregroundStyle(.blue)
-                            .frame(maxWidth: .infinity, minHeight: 68)
-                            .background(.white, in: Capsule())
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.title3)
+                            Text("Kiểm tra cập nhật Gnavi")
+                                .font(.headline)
+                            Spacer()
+                        }
+                        .foregroundStyle(.blue)
+                        .padding(.horizontal, 20)
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .background(.white, in: Capsule())
                     }
                     .buttonStyle(.plain)
 
-                    Text(folderStore.folderStatus)
+                    Button { showConnectionSheet = true } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "questionmark.circle")
+                                .font(.title3)
+                            Text("Hướng dẫn kết nối")
+                                .font(.headline)
+                            Spacer()
+                        }
+                        .foregroundStyle(.blue)
+                        .padding(.horizontal, 20)
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Text("Mi Fitness không đồng bộ được? Vuốt tắt rồi mở lại Mi Fitness.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -497,7 +532,7 @@ struct WatchOverviewScreen: View {
                 .preferredColorScheme(.light)
         }
         .sheet(isPresented: $showCustomizationSheet) {
-            WatchCustomizationScreen(deviceName: "Xiaomi Smart Band")
+            WatchCustomizationScreen(deviceName: bluetooth.connectedName ?? "Xiaomi Smart Band 9")
                 .preferredColorScheme(.light)
         }
     }
@@ -543,25 +578,42 @@ private struct OverviewMetricCard: View {
     let value: String
     let symbol: String
     let tint: Color
+    var showsChevron: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: symbol)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 42, height: 42)
-                .background(tint, in: Circle())
+            HStack(alignment: .top) {
+                Image(systemName: symbol)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(tint, in: Circle())
+                Spacer(minLength: 4)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             Spacer(minLength: 4)
 
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
+            if value.isEmpty {
+                Text(title)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            } else {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
