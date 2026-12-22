@@ -209,22 +209,17 @@ struct DeviceScreen: View {
                 MiFitnessManifestPickerPresenter(
                     isPresented: $showFolderPicker,
                     onPick: { url in
-                        guard url.lastPathComponent == "manifest.sqlite" else {
-                            pickerDiagnostic = "Đã chọn \(url.lastPathComponent), không phải manifest.sqlite."
-                            bluetooth.reportKeyImportError("Hãy chọn đúng file manifest.sqlite trong VirtualDevice_registerList.")
-                            return
-                        }
-                        pickerDiagnostic = "UIKit đã bàn giao manifest.sqlite. Đang kiểm tra quyền truy cập…"
+                        pickerDiagnostic = "UIKit đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
                         folderStore.selectFolder(url)
-                        pickerDiagnostic = "Đã nhận manifest.sqlite. Trạng thái quyền/file: \(folderStore.folderStatus)"
+                        pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
                         if folderStore.hasSelectedFolder {
                             bluetooth.importMiFitnessFolder(from: url)
                         } else {
-                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập file manifest.sqlite.")
+                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập thư mục \(url.lastPathComponent).")
                         }
                     },
                     onCancel: {
-                        pickerDiagnostic = "Đã hủy chọn manifest.sqlite."
+                        pickerDiagnostic = "Đã hủy chọn thư mục Mi Fitness."
                     },
                     onEvent: { message in
                         pickerDiagnostic = message
