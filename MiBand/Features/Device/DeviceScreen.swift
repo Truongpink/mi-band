@@ -316,9 +316,8 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
                     return
                 }
 
-                let sqliteType = UTType.data
                 let documentPicker = UIDocumentPickerViewController(
-                    forOpeningContentTypes: [sqliteType],
+                    forOpeningContentTypes: [UTType.folder],
                     asCopy: false
                 )
                 documentPicker.allowsMultipleSelection = false
@@ -330,7 +329,7 @@ private struct MiFitnessManifestPickerPresenter: UIViewControllerRepresentable {
                 Self.activeCoordinator = self
                 self.parent.onEvent("Picker created; Coordinator được giữ sống; delegate đã gắn.")
                 anchor.present(documentPicker, animated: true) {
-                    self.parent.onEvent("Files đã được trình bày. Hãy chọn manifest.sqlite rồi nhấn Mở.")
+                    self.parent.onEvent("Files đã được trình bày. Hãy chọn thư mục Mi Fitness rồi nhấn Mở.")
                 }
             }
         }

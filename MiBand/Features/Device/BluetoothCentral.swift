@@ -238,10 +238,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
                     self.pendingImportedKey = report.keys[0]
                     self.keyImportStatus = scanSummary + " Đã tìm thấy một khóa; sẽ ghép với đồng hồ khi xác định được thiết bị."
                     self.applyBestImportedKeyIfPossible()
+                    self.autoConnectSystemPeripheralIfNeeded()
                 } else if report.keys.count > 1 {
                     self.pendingImportedKey = nil
                     self.keyImportStatus = scanSummary + " Đang chờ xác định đúng thiết bị để ghép khóa."
                     self.applyBestImportedKeyIfPossible()
+                    self.autoConnectSystemPeripheralIfNeeded()
                 } else {
                     self.pendingImportedKey = nil
                     self.keyImportStatus = scanSummary + " Không tìm thấy Auth Key có định dạng được hỗ trợ. File mã hóa/định dạng riêng chưa giải mã được sẽ không bị nhận nhầm là khóa."
@@ -252,6 +254,17 @@ final class BluetoothCentral: NSObject, ObservableObject {
                 self.keyImportStatus = "Không quét được thư mục ‘\(url.lastPathComponent)’: \(error.localizedDescription).\(finalBookmarkNote)"
                 self.logEvent("mi_fitness_folder_scan_failed", error.localizedDescription)
             }
+        }
+    }
+
+    private func autoConnectSystemPeripheralIfNeeded() {
+        guard central.state == .poweredOn, activePeripheral == nil, !isConnecting else { return }
+        let systemConnected = central.retrieveConnectedPeripherals(withServices: [Self.xiaomiService])
+        if let peripheral = systemConnected.first {
+            let candidate = DeviceCandidate(peripheral: peripheral, rssi: nil, advertisedName: peripheral.name)
+            addCandidate(peripheral, rssi: nil, advertisedName: peripheral.name)
+            logEvent("auto_connect_system_peripheral", "name=\(candidate.name); id=\(candidate.id.uuidString)")
+            connect(candidate)
         }
     }
 
