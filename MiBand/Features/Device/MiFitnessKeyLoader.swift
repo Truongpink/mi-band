@@ -49,7 +49,10 @@ enum KeyLoader {
             throw Failure.accessDenied
         }
         defer { url.stopAccessingSecurityScopedResource() }
+        return try loadAccessible(from: url)
+    }
 
+    private static func loadAccessible(from url: URL) throws -> [BandKey] {
         var manifests: [URL] = []
         var isDirectory: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
@@ -121,8 +124,16 @@ enum KeyLoader {
         }
 
         var db: OpaquePointer?
-        guard sqlite3_open(work.appendingPathComponent("manifest.sqlite").path, &db) == SQLITE_OK else {
-            throw Failure.unreadable(String(cString: sqlite3_errmsg(db)))
+        let databasePath = work.appendingPathComponent("manifest.sqlite").path
+        guard sqlite3_open_v2(
+            databasePath,
+            &db,
+            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
+            nil
+        ) == SQLITE_OK else {
+            let reason = db.map { String(cString: sqlite3_errmsg($0)) } ?? "SQLite không tạo được handle."
+            if let db { sqlite3_close(db) }
+            throw Failure.unreadable(reason)
         }
         defer { sqlite3_close(db) }
 
@@ -292,7 +303,10 @@ extension KeyLoader {
             throw Failure.accessDenied
         }
         defer { url.stopAccessingSecurityScopedResource() }
+        return try scanAccessible(from: url)
+    }
 
+    private static func scanAccessible(from url: URL) throws -> MiFitnessScanReport {
         var files: [URL] = []
         var unreadableCount = 0
         var isDirectory: ObjCBool = false
@@ -337,7 +351,7 @@ extension KeyLoader {
         var discoveredKeys: [BandKey] = []
         var manifestDiagnostic: String?
         do {
-            discoveredKeys = try load(from: url)
+            discoveredKeys = try loadAccessible(from: url)
         } catch Failure.noManifest {
             // A valid export may store credentials in another supported structured file or database.
         } catch Failure.noKeys(let diagnostics) {
@@ -405,6 +419,65 @@ extension KeyLoader {
             skippedLargeCount: skippedLargeCount,
             manifestDiagnostic: manifestDiagnostic
         )
+    }
+
+    /// Stages files returned by UIDocumentPickerViewController(asCopy: true)
+    /// into one directory so SQLite can see manifest.sqlite and its WAL sidecar together.
+    static func scanSelectedManifestFiles(_ selectedURLs: [URL]) throws -> MiFitnessScanReport {
+        guard !selectedURLs.isEmpty else { throw Failure.noManifest }
+
+        let allowedNames: Set<String> = [
+            "manifest.sqlite", "manifest.sqlite-wal", "manifest.sqlite-shm"
+        ]
+        var selectedNames = Set<String>()
+        for url in selectedURLs {
+            let name = url.lastPathComponent
+            guard allowedNames.contains(name) else {
+                throw Failure.unreadable("File không được hỗ trợ: \(name). Hãy chọn manifest.sqlite và WAL nếu có.")
+            }
+            guard selectedNames.insert(name).inserted else {
+                throw Failure.unreadable("Đã chọn trùng file \(name).")
+            }
+        }
+        guard selectedNames.contains("manifest.sqlite") else {
+            throw Failure.noManifest
+        }
+
+        let fileManager = FileManager.default
+        let stagingRoot = fileManager.temporaryDirectory
+            .appendingPathComponent("MiBandManifest-\(UUID().uuidString)", isDirectory: true)
+        let manifestDirectory = stagingRoot.appendingPathComponent(
+            "VirtualDevice_registerList",
+            isDirectory: true
+        )
+        try fileManager.createDirectory(at: manifestDirectory, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: stagingRoot) }
+
+        for source in selectedURLs {
+            let destination = manifestDirectory.appendingPathComponent(source.lastPathComponent)
+            let hasSecurityScope = source.startAccessingSecurityScopedResource()
+            defer {
+                if hasSecurityScope { source.stopAccessingSecurityScopedResource() }
+            }
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            var coordinationError: NSError?
+            var copyError: Error?
+            coordinator.coordinate(readingItemAt: source, options: [], error: &coordinationError) { coordinatedURL in
+                do {
+                    try fileManager.copyItem(at: coordinatedURL, to: destination)
+                } catch {
+                    copyError = error
+                }
+            }
+            if let coordinationError {
+                throw Failure.unreadable("Không thể truy cập bản sao \(source.lastPathComponent): \(coordinationError.localizedDescription)")
+            }
+            if let copyError {
+                throw Failure.unreadable("Không thể đưa \(source.lastPathComponent) vào vùng xử lý tạm: \(copyError.localizedDescription)")
+            }
+        }
+
+        return try scanAccessible(from: manifestDirectory)
     }
 
     private static func readPrefix(of url: URL, count: Int) throws -> Data {

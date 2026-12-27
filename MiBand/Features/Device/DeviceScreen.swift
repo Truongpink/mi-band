@@ -62,7 +62,7 @@ struct DeviceScreen: View {
                     pickerDiagnostic = "Đã yêu cầu iOS mở trình chọn file manifest.sqlite."
                     showFilePicker = true
                 } label: {
-                    Label("Cách 2: Chọn file manifest.sqlite", systemImage: "doc")
+                    Label("Cách 2: Chọn manifest.sqlite + WAL", systemImage: "doc")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 46)
                 }
@@ -82,7 +82,7 @@ struct DeviceScreen: View {
                         Label("Quên thư mục Mi Fitness", systemImage: "trash")
                     }
                 }
-                Text("Trong Files, mở Mi Fitness → MHWCahe → mã tài khoản Xiaomi → VirtualDevice_registerList → chọn manifest.sqlite. MiBand sẽ tự đọc các Auth Key có trong cơ sở dữ liệu. Nếu bản ghi tham chiếu file phụ trợ trong data/ mà iOS không cấp quyền, ứng dụng sẽ báo để chuyển sang cách nhập khác. Dữ liệu Bluetooth và xác thực Xiaomi được báo riêng.")
+                Text("Trong Files, mở Mi Fitness → MHWCahe → mã tài khoản Xiaomi → VirtualDevice_registerList. Chọn manifest.sqlite và chọn thêm manifest.sqlite-wal nếu file này xuất hiện. MiBand sẽ nhập bản sao tạm của các file đã chọn, ghép WAL với SQLite rồi đọc Auth Key. Cách chọn cả thư mục Mi Fitness vẫn được giữ riêng.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -218,8 +218,14 @@ struct DeviceScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showFolderPicker) {
                 MiFitnessFolderPicker(
-                    onPick: { url in
+                    allowsMultipleSelection: false,
+                    asCopy: false,
+                    onPick: { urls in
                         showFolderPicker = false
+                        guard let url = urls.first else {
+                            bluetooth.reportKeyImportError("Files không trả về thư mục Mi Fitness.")
+                            return
+                        }
                         pickerDiagnostic = "iOS đã bàn giao thư mục ‘\(url.lastPathComponent)’. Đang kiểm tra quyền truy cập…"
                         folderStore.selectFolder(url)
                         pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
@@ -239,16 +245,17 @@ struct DeviceScreen: View {
             .sheet(isPresented: $showFilePicker) {
                 MiFitnessFolderPicker(
                     contentTypes: [.data],
-                    onPick: { url in
+                    allowsMultipleSelection: true,
+                    asCopy: true,
+                    onPick: { urls in
                         showFilePicker = false
-                        pickerDiagnostic = "iOS đã bàn giao file ‘\(url.lastPathComponent)’. Đang kiểm tra…"
-                        folderStore.selectFolder(url)
-                        pickerDiagnostic = "Đã nhận ‘\(url.lastPathComponent)’. Trạng thái: \(folderStore.folderStatus)"
-                        if folderStore.hasSelectedFolder {
-                            bluetooth.importMiFitnessFolder(from: url)
-                        } else {
-                            bluetooth.reportKeyImportError("Chưa được cấp quyền truy cập file \(url.lastPathComponent).")
+                        let names = urls.map(\.lastPathComponent).sorted()
+                        pickerDiagnostic = "Đã nhận bản sao: \(names.joined(separator: ", ")). Đang xử lý manifest và WAL…"
+                        guard names.contains("manifest.sqlite") else {
+                            bluetooth.reportKeyImportError("Cần chọn đúng manifest.sqlite; nếu có manifest.sqlite-wal, hãy chọn kèm.")
+                            return
                         }
+                        bluetooth.importMiFitnessManifestFiles(from: urls)
                     },
                     onCancel: {
                         showFilePicker = false
@@ -270,7 +277,9 @@ struct DeviceScreen: View {
 
 private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
     var contentTypes: [UTType] = [.folder]
-    let onPick: (URL) -> Void
+    var allowsMultipleSelection = false
+    var asCopy = false
+    let onPick: ([URL]) -> Void
     let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -278,8 +287,8 @@ private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: false)
-        picker.allowsMultipleSelection = false
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: asCopy)
+        picker.allowsMultipleSelection = allowsMultipleSelection
         picker.delegate = context.coordinator
         return picker
     }
@@ -290,20 +299,20 @@ private struct MiFitnessFolderPicker: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        var onPick: (URL) -> Void
+        var onPick: ([URL]) -> Void
         var onCancel: () -> Void
 
-        init(onPick: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
+        init(onPick: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void) {
             self.onPick = onPick
             self.onCancel = onCancel
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            if let url = urls.first {
-                onPick(url)
-            } else {
+            guard !urls.isEmpty else {
                 onCancel()
+                return
             }
+            onPick(urls)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {

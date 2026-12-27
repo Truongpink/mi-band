@@ -230,30 +230,74 @@ final class BluetoothCentral: NSObject, ObservableObject {
             }.value
 
             guard let self else { return }
-            switch result {
-            case .success(let report):
-                self.importedKeys = report.keys
-                let scanSummary = report.summary + finalBookmarkNote
-                if report.keys.count == 1 {
-                    self.pendingImportedKey = report.keys[0]
-                    self.keyImportStatus = scanSummary + " Đã tìm thấy một khóa; sẽ ghép với đồng hồ khi xác định được thiết bị."
-                    self.applyBestImportedKeyIfPossible()
-                    self.autoConnectSystemPeripheralIfNeeded()
-                } else if report.keys.count > 1 {
-                    self.pendingImportedKey = nil
-                    self.keyImportStatus = scanSummary + " Đang chờ xác định đúng thiết bị để ghép khóa."
-                    self.applyBestImportedKeyIfPossible()
-                    self.autoConnectSystemPeripheralIfNeeded()
-                } else {
-                    self.pendingImportedKey = nil
-                    self.keyImportStatus = scanSummary + " Không tìm thấy Auth Key có định dạng được hỗ trợ. File mã hóa/định dạng riêng chưa giải mã được sẽ không bị nhận nhầm là khóa."
+            self.finishMiFitnessImport(
+                result,
+                sourceLabel: url.lastPathComponent,
+                note: finalBookmarkNote,
+                eventName: "mi_fitness_folder_scanned"
+            )
+        }
+    }
+
+    /// Imports the temporary copies returned by the multi-select document picker.
+    /// No bookmark is stored because asCopy URLs are not a persistent Mi Fitness location.
+    func importMiFitnessManifestFiles(from urls: [URL]) {
+        importedKeys = []
+        pendingImportedKey = nil
+        let names = urls.map(\.lastPathComponent).sorted()
+        let sourceLabel = names.joined(separator: ", ")
+        keyImportStatus = "Đã nhận \(sourceLabel). Đang ghép manifest.sqlite với WAL nếu có…"
+
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                () -> Result<MiFitnessScanReport, Error> in
+                do {
+                    return .success(try KeyLoader.scanSelectedManifestFiles(urls))
+                } catch {
+                    return .failure(error)
                 }
-                self.logEvent("mi_fitness_folder_scanned", "files=\(report.fileCount); sqlite=\(report.sqliteCount); json=\(report.jsonCount); plist=\(report.plistCount); xml=\(report.xmlCount); other=\(report.otherCount); unreadable=\(report.unreadableCount); keys=\(report.keys.count)")
-            case .failure(let error):
-                self.importedKeys = []
-                self.keyImportStatus = "Không quét được thư mục ‘\(url.lastPathComponent)’: \(error.localizedDescription).\(finalBookmarkNote)"
-                self.logEvent("mi_fitness_folder_scan_failed", error.localizedDescription)
+            }.value
+
+            guard let self else { return }
+            self.finishMiFitnessImport(
+                result,
+                sourceLabel: sourceLabel,
+                note: " Đã xử lý bản sao tạm; không lưu bookmark đến file nhập.",
+                eventName: "mi_fitness_manifest_files_scanned"
+            )
+        }
+    }
+
+    private func finishMiFitnessImport(
+        _ result: Result<MiFitnessScanReport, Error>,
+        sourceLabel: String,
+        note: String,
+        eventName: String
+    ) {
+        switch result {
+        case .success(let report):
+            importedKeys = report.keys
+            let scanSummary = report.summary + note
+            if report.keys.count == 1 {
+                pendingImportedKey = report.keys[0]
+                keyImportStatus = scanSummary + " Đã tìm thấy một khóa; sẽ ghép với đồng hồ khi xác định được thiết bị."
+                applyBestImportedKeyIfPossible()
+                autoConnectSystemPeripheralIfNeeded()
+            } else if report.keys.count > 1 {
+                pendingImportedKey = nil
+                keyImportStatus = scanSummary + " Đang chờ xác định đúng thiết bị để ghép khóa."
+                applyBestImportedKeyIfPossible()
+                autoConnectSystemPeripheralIfNeeded()
+            } else {
+                pendingImportedKey = nil
+                keyImportStatus = scanSummary + " Không tìm thấy Auth Key có định dạng được hỗ trợ. File mã hóa/định dạng riêng chưa giải mã được sẽ không bị nhận nhầm là khóa."
             }
+            logEvent(eventName, "files=\(report.fileCount); sqlite=\(report.sqliteCount); json=\(report.jsonCount); plist=\(report.plistCount); xml=\(report.xmlCount); other=\(report.otherCount); unreadable=\(report.unreadableCount); keys=\(report.keys.count)")
+        case .failure(let error):
+            importedKeys = []
+            pendingImportedKey = nil
+            keyImportStatus = "Không quét được ‘\(sourceLabel)’: \(error.localizedDescription).\(note)"
+            logEvent("mi_fitness_import_failed", error.localizedDescription)
         }
     }
 
