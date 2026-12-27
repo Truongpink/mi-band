@@ -244,7 +244,7 @@ struct DeviceScreen: View {
             }
             .sheet(isPresented: $showFilePicker) {
                 MiFitnessFolderPicker(
-                    contentTypes: [.data],
+                    contentTypes: [.item],
                     allowsMultipleSelection: true,
                     asCopy: true,
                     onPick: { urls in
